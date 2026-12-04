@@ -40,8 +40,21 @@ export default function AdminDashboardClient() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [search, setSearch]   = useState('');
-  const [tab, setTab]         = useState<'cards' | 'users' | 'activity'>('cards');
+  const [tab, setTab]         = useState<'cards' | 'users' | 'activations' | 'activity'>('cards');
   const [actions, setActions] = useState<{ id: string; action: string; card_code: string | null; detail: string | null; created_at: string }[]>([]);
+  const [activations, setActivations] = useState<{
+    id: string;
+    email: string;
+    full_name: string;
+    slug: string;
+    profile_type: string;
+    status: string;
+    created_at: string;
+    verified_at: string | null;
+    completed_at: string | null;
+    expires_at: string;
+    hardware_cards: { card_code: string } | null;
+  }[]>([]);
   const [confirm, setConfirm] = useState<ConfirmModal | null>(null);
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [working, setWorking] = useState(false);
@@ -67,8 +80,9 @@ export default function AdminDashboardClient() {
     try {
       const res = await fetch('/api/admin/activity');
       if (!res.ok) throw new Error('Could not load activity.');
-      const { actions: data } = await res.json();
+      const { actions: data, activations: actData } = await res.json();
       setActions(data || []);
+      setActivations(actData || []);
     } catch (err) {
       setLoadError(err instanceof Error ? err.message : 'Could not load activity.');
     }
@@ -518,12 +532,12 @@ export default function AdminDashboardClient() {
         {/* Tabs */}
         <div className="flex items-center justify-between">
           <div className="flex gap-1 bg-[#141414] border border-white/[0.06] rounded-xl p-1">
-            {(['cards', 'users', 'activity'] as const).map(t => (
+            {(['cards', 'users', 'activations', 'activity'] as const).map(t => (
               <button key={t} onClick={() => setTab(t)}
                 className={`px-5 py-2 rounded-lg text-[13px] font-medium transition-colors capitalize ${
                   tab === t ? 'bg-white text-black' : 'text-white/35 hover:text-white'
                 }`}>
-                {t === 'cards' ? `Cards (${counts.total})` : t === 'users' ? `Users (${users.length})` : 'Activity'}
+                {t === 'cards' ? `Cards (${counts.total})` : t === 'users' ? `Users (${users.length})` : t === 'activations' ? `Activations (${activations.length})` : 'Activity'}
               </button>
             ))}
           </div>
@@ -531,7 +545,7 @@ export default function AdminDashboardClient() {
             <input
               type="search" value={search} aria-label="Search"
               onChange={e => setSearch(e.target.value)}
-              placeholder={tab === 'cards' ? 'Search card, name, email…' : 'Search name or email…'}
+              placeholder={tab === 'cards' ? 'Search card, name, email…' : tab === 'activations' ? 'Search email, card, status…' : 'Search name or email…'}
               className="bg-[#141414] border border-white/[0.08] text-white rounded-xl px-4 py-2 text-[12px] placeholder:text-white/20 focus:outline-none focus:border-white/20 w-56"
             />
           )}
@@ -768,9 +782,76 @@ export default function AdminDashboardClient() {
           </div>
         )}
 
+        {/* Activation audit */}
+        {tab === 'activations' && (
+          <div className="rounded-2xl border border-white/[0.06] overflow-x-auto">
+            <table className="w-full text-left text-[12px]">
+              <thead className="bg-[#141414] text-white/25 font-mono text-[10px] tracking-widest border-b border-white/[0.06]">
+                <tr>
+                  <th className="px-5 py-3">Status</th>
+                  <th className="px-5 py-3">Card</th>
+                  <th className="px-5 py-3">Applicant</th>
+                  <th className="px-5 py-3">Handle</th>
+                  <th className="px-5 py-3 text-right">Timeline</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-white/[0.04]">
+                {activations
+                  .filter(a => {
+                    const q = search.trim().toLowerCase();
+                    if (!q) return true;
+                    return (
+                      a.email.toLowerCase().includes(q) ||
+                      a.full_name.toLowerCase().includes(q) ||
+                      a.slug.toLowerCase().includes(q) ||
+                      a.status.toLowerCase().includes(q) ||
+                      (a.hardware_cards?.card_code || '').toLowerCase().includes(q)
+                    );
+                  })
+                  .map(a => (
+                    <tr key={a.id} className="hover:bg-white/[0.02] transition-colors">
+                      <td className="px-5 py-4">
+                        <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-mono ${
+                          a.status === 'COMPLETED' ? 'bg-emerald-950/40 text-emerald-400 border border-emerald-800/40' :
+                          a.status === 'EMAIL_VERIFIED' ? 'bg-amber-950/40 text-amber-300 border border-amber-800/40' :
+                          a.status === 'PENDING_EMAIL' ? 'bg-white/10 text-white/80 border border-white/15' :
+                          'bg-white/[0.03] text-white/35 border border-white/[0.06]'
+                        }`}>
+                          {a.status.replace(/_/g, ' ')}
+                        </span>
+                      </td>
+                      <td className="px-5 py-4 font-mono font-bold text-white">
+                        {a.hardware_cards?.card_code || '—'}
+                      </td>
+                      <td className="px-5 py-4">
+                        <div className="text-white/80 font-medium">{a.full_name}</div>
+                        <div className="text-white/35 text-[11px]">{a.email}</div>
+                      </td>
+                      <td className="px-5 py-4 font-mono text-white/50">
+                        /{a.slug} <span className="text-white/25 text-[10px]">({a.profile_type})</span>
+                      </td>
+                      <td className="px-5 py-4 text-right text-white/35 font-mono text-[11px] space-y-0.5">
+                        <div>Started: {new Date(a.created_at).toLocaleString()}</div>
+                        {a.verified_at && <div className="text-amber-300/70">Verified: {new Date(a.verified_at).toLocaleString()}</div>}
+                        {a.completed_at && <div className="text-emerald-400/80">Done: {new Date(a.completed_at).toLocaleString()}</div>}
+                      </td>
+                    </tr>
+                  ))}
+                {activations.length === 0 && (
+                  <tr>
+                    <td colSpan={5} className="px-5 py-10 text-center text-white/20 font-mono text-[11px]">
+                      No activation attempts recorded yet.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        )}
+
         {/* Activity log */}
         {tab === 'activity' && (
-          <div className="rounded-2xl border border-white/[0.06] overflow-hidden">
+          <div className="rounded-2xl border border-white/[0.06] overflow-x-auto">
             <table className="w-full text-left text-[12px]">
               <thead className="bg-[#141414] text-white/25 font-mono text-[10px] tracking-widest border-b border-white/[0.06]">
                 <tr>
