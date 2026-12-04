@@ -231,16 +231,19 @@ function ActivateContent() {
             <h1 className="font-serif text-2xl text-[#f2f0eb]">
               {loginLinkSent ? 'Check your email.' : 'Activation pending.'}
             </h1>
-            <p className="text-[14px] text-[#f2f0eb]/40 leading-relaxed max-w-xs mx-auto">
+            <p className="text-[14px] text-[#f2f0eb]/50 leading-relaxed max-w-xs mx-auto">
               {message.text}
             </p>
+            <p className="text-[12px] text-[#f2f0eb]/30 leading-relaxed max-w-xs mx-auto">
+              Open the email from PULSE and click the verification link to finish. Check your Spam folder if you don&rsquo;t see it within a minute.
+            </p>
           </div>
-          <Link
-            href="/portal"
-            className="inline-block text-[13px] px-6 py-3 rounded-full bg-white text-black font-medium hover:bg-[#f2f0eb] transition-colors"
-          >
-            Go to portal
-          </Link>
+          <p className="text-[12px] text-[#f2f0eb]/25">
+            Already verified?{' '}
+            <Link href="/portal" className="text-[#f2f0eb]/50 hover:text-[#f2f0eb] border-b border-white/20 pb-px transition-colors">
+              Go to portal
+            </Link>
+          </p>
         </div>
       </main>
     );
