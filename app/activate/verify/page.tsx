@@ -46,6 +46,10 @@ function VerifyContent() {
         const data = await res.json().catch(() => ({}));
         if (!res.ok) {
           setError(data.error || 'Verification link is invalid or has expired.');
+          setLoading(false);
+        } else if (data.redirectTo && typeof window !== 'undefined') {
+          window.location.replace(data.redirectTo);
+          return;
         } else {
           setVerifiedData({
             requestId: data.requestId,
@@ -53,10 +57,10 @@ function VerifyContent() {
             slug: data.slug,
             profileType: data.profileType,
           });
+          setLoading(false);
         }
       } catch {
         setError('Network error while verifying. Please check your connection and try again.');
-      } finally {
         setLoading(false);
       }
     }
