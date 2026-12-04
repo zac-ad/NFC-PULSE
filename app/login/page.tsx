@@ -30,7 +30,10 @@ function LoginForm() {
     });
 
     if (error) {
-      setMessage({ type: 'error', text: error.message });
+      const msg = error.message.toLowerCase().includes('signups not allowed')
+        ? 'No account found for this email yet. Please sign up first.'
+        : error.message;
+      setMessage({ type: 'error', text: msg });
     } else {
       setMessage({
         type: 'success',

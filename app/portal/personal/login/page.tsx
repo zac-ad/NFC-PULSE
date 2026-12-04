@@ -17,7 +17,12 @@ export default function PersonalLoginPage() {
       email,
       options: { shouldCreateUser: false, emailRedirectTo: `${window.location.origin}/auth/callback?next=%2Fdashboard` },
     });
-    if (err) { setError(err.message); } else { setSent(true); }
+    if (err) {
+      const msg = err.message.toLowerCase().includes('signups not allowed')
+        ? 'No account found for this email yet. Create a personal profile below first.'
+        : err.message;
+      setError(msg);
+    } else { setSent(true); }
     setLoading(false);
   };
 

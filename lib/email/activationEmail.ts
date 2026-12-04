@@ -101,9 +101,11 @@ export async function sendActivationVerificationEmail({
     }
   }
 
-  // 3. Safe simulation when no email provider is configured
-  if (process.env.NODE_ENV !== 'production') {
-    console.log(`[activation-email:simulated] To: ${to}, URL: ${verificationUrl}`);
+  // 3. Safe simulation in non-production; fail loudly in production
+  if (process.env.NODE_ENV === 'production') {
+    console.error('No email provider configured in production (set SMTP_USER/SMTP_PASS or RESEND_API_KEY + EMAIL_FROM).');
+    return { success: false, error: 'Email delivery is not configured.' };
   }
+  console.log(`[activation-email:simulated] To: ${to}, URL: ${verificationUrl}`);
   return { success: true, simulated: true };
 }
