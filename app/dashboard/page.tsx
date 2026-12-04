@@ -77,6 +77,7 @@ async function apiCall(url: string, method: string, body?: object) {
 function DashboardContent() {
   const searchParams = useSearchParams();
   const presetParam = (searchParams.get('preset')?.toUpperCase() as 'PROFESSIONAL' | 'PERSONAL') || 'PROFESSIONAL';
+  const justActivated = searchParams.get('activated') === '1';
 
   const [loading, setLoading]             = useState(true);
   const [switchingProfile, setSwitchingProfile] = useState(false);
@@ -214,6 +215,16 @@ function DashboardContent() {
         await selectProfileToEdit(target);
       } else {
         setCurrentProfileId(null);
+        setFullName('');
+        setTitle('');
+        setCompany('');
+        setBio('');
+        setPhone('');
+        setEmail(json.account?.email || '');
+        setSlug('');
+        setAvatarUrl('');
+        setBannerUrl('');
+        setIsActive(true);
         setItems([]);
         setAssignedCardCode(null);
         setTapCount(0);
@@ -252,11 +263,22 @@ function DashboardContent() {
     } else {
       setActiveTab(type);
       setCurrentProfileId(null);
+      setFullName('');
+      setTitle('');
+      setCompany('');
+      setBio('');
+      setPhone('');
+      setEmail(userAccount?.email || '');
+      setSlug('');
+      setAvatarUrl('');
+      setBannerUrl('');
+      setIsActive(true);
       setItems([]);
       setAssignedCardCode(null);
       setTapCount(0);
       setRecentTaps([]);
       setProfileLoadError(null);
+      setMessage(null);
     }
   };
 
@@ -349,12 +371,36 @@ function DashboardContent() {
     }
   };
 
-  // ── Save identity — via server API ────────────────────────────
+  // ── Save or create identity — via server API ──────────────────
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!currentProfileId) return;
     setSaving(true);
     setMessage(null);
+
+    if (!currentProfileId) {
+      const result = await apiCall('/api/profile', 'POST', {
+        profile_type: activeTab,
+        full_name: fullName,
+        title,
+        company,
+        bio,
+        phone,
+        email,
+        slug,
+        is_active: isActive,
+      });
+      if (result.error || !result.profile) {
+        setMessage({ type: 'error', text: result.error || 'Could not create profile.' });
+      } else {
+        const created: ProfileData = result.profile;
+        setProfiles(prev => [...prev, created]);
+        await selectProfileToEdit(created);
+        setMessage({ type: 'success', text: 'Profile created. You can now add links and media.' });
+      }
+      setSaving(false);
+      return;
+    }
+
     const result = await apiCall('/api/profile', 'PATCH', {
       profileId: currentProfileId,
       full_name: fullName,
@@ -496,6 +542,13 @@ function DashboardContent() {
           </div>
         )}
 
+        {/* Activation confirmation */}
+        {justActivated && !message && (
+          <div className="px-4 py-3 rounded-xl text-[13px] border border-emerald-800/50 bg-emerald-950/30 text-emerald-300">
+            Your PULSE card is active. Customize your profile details below.
+          </div>
+        )}
+
         {/* Message */}
         {message && (
           <div className={`px-4 py-3 rounded-xl text-[13px] border ${
@@ -549,27 +602,29 @@ function DashboardContent() {
             )}
 
             {/* Privacy toggle */}
-            <div className="bg-[#141414] border border-white/[0.06] rounded-2xl p-5 flex items-center justify-between">
-              <div className="space-y-1">
-                <div className="flex items-center gap-2">
-                  <span className={`w-1.5 h-1.5 rounded-full ${isActive ? 'bg-white/60 animate-pulse' : 'bg-red-500/60'}`} />
-                  <p className="text-[14px] text-white font-medium">{isActive ? 'Public' : 'Private'}</p>
+            {currentProfileId && (
+              <div className="bg-[#141414] border border-white/[0.06] rounded-2xl p-5 flex items-center justify-between">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2">
+                    <span className={`w-1.5 h-1.5 rounded-full ${isActive ? 'bg-white/60 animate-pulse' : 'bg-red-500/60'}`} />
+                    <p className="text-[14px] text-white font-medium">{isActive ? 'Public' : 'Private'}</p>
+                  </div>
+                  <p className="text-[12px] text-white/30">
+                    {isActive ? `Live at /p/${slug}` : 'Card shows a locked screen when tapped'}
+                  </p>
                 </div>
-                <p className="text-[12px] text-white/30">
-                  {isActive ? `Live at /p/${slug}` : 'Card shows a locked screen when tapped'}
-                </p>
+                <button
+                  onClick={handleToggleActive}
+                  className={`px-4 py-2 rounded-xl text-[12px] font-medium border transition-colors ${
+                    isActive
+                      ? 'bg-white/[0.04] border-white/10 text-white/50 hover:text-white'
+                      : 'bg-white text-black border-transparent'
+                  }`}
+                >
+                  {isActive ? 'Set private' : 'Make public'}
+                </button>
               </div>
-              <button
-                onClick={handleToggleActive}
-                className={`px-4 py-2 rounded-xl text-[12px] font-medium border transition-colors ${
-                  isActive
-                    ? 'bg-white/[0.04] border-white/10 text-white/50 hover:text-white'
-                    : 'bg-white text-black border-transparent'
-                }`}
-              >
-                {isActive ? 'Set private' : 'Make public'}
-              </button>
-            </div>
+            )}
 
             {/* Card + telemetry */}
             <div className="bg-[#141414] border border-white/[0.06] rounded-2xl p-5 space-y-4">
@@ -618,41 +673,54 @@ function DashboardContent() {
 
             {/* Identity details */}
             <form onSubmit={handleSaveProfile} className="bg-[#141414] border border-white/[0.06] rounded-2xl p-5 space-y-5">
-              <h2 className="font-serif text-lg text-white">Identity details</h2>
-
-              <div className="grid grid-cols-2 gap-4 pb-4 border-b border-white/[0.06]">
-                <Field label="Avatar">
-                  <input type="file" accept="image/jpeg,image/png,image/webp,image/gif"
-                    disabled={uploadingAvatar}
-                    onChange={e => {
-                      const file = e.currentTarget.files?.[0];
-                      e.currentTarget.value = '';
-                      if (file) void handleFileUpload(file, 'avatar');
-                    }}
-                    className="block w-full text-[12px] text-white/35 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-[11px] file:font-medium file:bg-white/10 file:text-white/70 cursor-pointer"
-                  />
-                  {avatarUrl && <img src={avatarUrl} alt="Avatar" className="w-8 h-8 rounded-full object-cover border border-white/10 mt-1" />}
-                </Field>
-                <Field label="Banner">
-                  <input type="file" accept="image/jpeg,image/png,image/webp,image/gif"
-                    disabled={uploadingBanner}
-                    onChange={e => {
-                      const file = e.currentTarget.files?.[0];
-                      e.currentTarget.value = '';
-                      if (file) void handleFileUpload(file, 'banner');
-                    }}
-                    className="block w-full text-[12px] text-white/35 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-[11px] file:font-medium file:bg-white/10 file:text-white/70 cursor-pointer"
-                  />
-                  {bannerUrl && <img src={bannerUrl} alt="Banner" className="w-14 h-8 rounded-lg object-cover border border-white/10 mt-1" />}
-                </Field>
+              <div>
+                <h2 className="font-serif text-lg text-white">
+                  {currentProfileId
+                    ? 'Identity details'
+                    : `Create your ${activeTab === 'PROFESSIONAL' ? 'professional' : 'personal'} profile`}
+                </h2>
+                {!currentProfileId && (
+                  <p className="text-[12px] text-white/35 mt-1">
+                    Enter a display name and URL slug to set up this identity. You can upload photos and add links right after.
+                  </p>
+                )}
               </div>
+
+              {currentProfileId && (
+                <div className="grid grid-cols-2 gap-4 pb-4 border-b border-white/[0.06]">
+                  <Field label="Avatar">
+                    <input type="file" accept="image/jpeg,image/png,image/webp,image/gif"
+                      disabled={uploadingAvatar}
+                      onChange={e => {
+                        const file = e.currentTarget.files?.[0];
+                        e.currentTarget.value = '';
+                        if (file) void handleFileUpload(file, 'avatar');
+                      }}
+                      className="block w-full text-[12px] text-white/35 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-[11px] file:font-medium file:bg-white/10 file:text-white/70 cursor-pointer"
+                    />
+                    {avatarUrl && <img src={avatarUrl} alt="Avatar" className="w-8 h-8 rounded-full object-cover border border-white/10 mt-1" />}
+                  </Field>
+                  <Field label="Banner">
+                    <input type="file" accept="image/jpeg,image/png,image/webp,image/gif"
+                      disabled={uploadingBanner}
+                      onChange={e => {
+                        const file = e.currentTarget.files?.[0];
+                        e.currentTarget.value = '';
+                        if (file) void handleFileUpload(file, 'banner');
+                      }}
+                      className="block w-full text-[12px] text-white/35 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-[11px] file:font-medium file:bg-white/10 file:text-white/70 cursor-pointer"
+                    />
+                    {bannerUrl && <img src={bannerUrl} alt="Banner" className="w-14 h-8 rounded-lg object-cover border border-white/10 mt-1" />}
+                  </Field>
+                </div>
+              )}
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <Field label="Display name">
-                  <input value={fullName} onChange={e => setFullName(e.target.value)} className={inputCls} />
+                  <input value={fullName} onChange={e => setFullName(e.target.value)} required className={inputCls} />
                 </Field>
                 <Field label={`URL slug (/p/${slug || '...'})`}>
-                  <input value={slug} onChange={e => setSlug(e.target.value)} className={inputCls} />
+                  <input value={slug} onChange={e => setSlug(e.target.value)} required placeholder="your-name" className={inputCls} />
                 </Field>
                 <Field label={activeTab === 'PROFESSIONAL' ? 'Job title' : 'Persona'}>
                   <input value={title} onChange={e => setTitle(e.target.value)} className={inputCls} />
@@ -674,11 +742,12 @@ function DashboardContent() {
 
               <button type="submit" disabled={saving}
                 className="w-full py-3.5 rounded-xl bg-white text-black text-[13px] font-semibold hover:bg-[#f2f0eb] transition-colors disabled:opacity-40">
-                {saving ? 'Saving…' : 'Save changes'}
+                {saving ? 'Saving…' : currentProfileId ? 'Save changes' : 'Create profile'}
               </button>
             </form>
 
             {/* Social links */}
+            {currentProfileId && (
             <div className="bg-[#141414] border border-white/[0.06] rounded-2xl p-5 space-y-4">
               <div><h2 className="font-serif text-lg text-white">Social links</h2><p className="text-[12px] text-white/30 mt-1">Choose whether each link is visible to anyone or only after a PULSE tap.</p></div>
               <form onSubmit={handleAddLink} className="flex flex-col sm:flex-row gap-3">
@@ -736,8 +805,10 @@ function DashboardContent() {
                 )}
               </div>
             </div>
+            )}
 
             {/* Payment QRs */}
+            {currentProfileId && (
             <div className="bg-[#141414] border border-white/[0.06] rounded-2xl p-5 space-y-4">
               <h2 className="font-serif text-lg text-white">Payment QR codes</h2>
               <form onSubmit={handleAddQr} className="space-y-3">
@@ -788,8 +859,9 @@ function DashboardContent() {
                 )}
               </div>
             </div>
+            )}
 
-            {slug && (
+            {currentProfileId && slug && (
               <div className="text-center pt-2 pb-4">
                 <a href={`/p/${slug}`} target="_blank" rel="noreferrer"
                   className="text-[13px] text-white/35 hover:text-white transition-colors border-b border-white/15 pb-px">

@@ -22,7 +22,7 @@ async function getUserEmail(request: Request): Promise<string | null> {
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
   );
   const { data: { user } } = await client.auth.getUser(token);
-  return user?.email || null;
+  return user?.email ? user.email.trim().toLowerCase() : null;
 }
 
 function hasValidMagic(bytes: Uint8Array, type: string): boolean {
@@ -63,7 +63,7 @@ export async function POST(request: Request) {
   const ext = TYPES.get(file.type);
   if (!ext) return NextResponse.json({ error: 'Only JPEG, PNG, WebP, and GIF images are allowed' }, { status: 415 });
 
-  const { data: account } = await supabaseAdmin.from('accounts').select('id').eq('email', userEmail).maybeSingle();
+  const { data: account } = await supabaseAdmin.from('accounts').select('id').eq('email', userEmail).eq('deletion_status', 'ACTIVE').maybeSingle();
   if (!account) return NextResponse.json({ error: 'Account not found' }, { status: 404 });
 
   const { data: profile } = await supabaseAdmin

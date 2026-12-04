@@ -414,7 +414,7 @@ function PublicProfilePageInner() {
         setSessionExpired(true);
         setConnected(false);
         setProfile((current) => current ? { ...current, phone: '', email: '' } : current);
-        setLinks((current) => current.filter((link) => link.visibility !== 'tap'));
+        setLinks((current) => current.filter((link) => link.visibility !== 'tap' && link.type !== 'qr'));
         return;
       }
       const data = await res.json();
@@ -423,7 +423,7 @@ function PublicProfilePageInner() {
         setSessionExpireReason(data.reason || 'expired');
         setConnected(false);
         setProfile((current) => current ? { ...current, phone: '', email: '' } : current);
-        setLinks((current) => current.filter((link) => link.type !== 'qr'));
+        setLinks((current) => current.filter((link) => link.visibility !== 'tap' && link.type !== 'qr'));
       }
     } catch {
       // Network failure — don't expire the session, try again next interval

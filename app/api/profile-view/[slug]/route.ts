@@ -8,6 +8,17 @@ type RouteContext = { params: Promise<{ slug: string }> };
 
 const SESSION_COOKIE = '__Host-pulse_viewer_session';
 
+async function safeSignedMedia(url: unknown): Promise<string> {
+  const raw = String(url || '').trim();
+  if (!raw) return '';
+  try {
+    return await signedProfileMediaUrl(raw, 3600);
+  } catch (err) {
+    console.error('[profile-view] media signing failed:', err instanceof Error ? err.message : err);
+    return '';
+  }
+}
+
 async function publicProfile(profile: Record<string, unknown>) {
   return {
     id: profile.id,
@@ -16,8 +27,8 @@ async function publicProfile(profile: Record<string, unknown>) {
     company: profile.company,
     bio: profile.bio,
     slug: profile.slug,
-    avatar_url: await signedProfileMediaUrl(String(profile.avatar_url || ''), 3600),
-    banner_url: await signedProfileMediaUrl(String(profile.banner_url || ''), 3600),
+    avatar_url: await safeSignedMedia(profile.avatar_url),
+    banner_url: await safeSignedMedia(profile.banner_url),
     is_active: profile.is_active,
     profile_type: profile.profile_type,
     // Private contact fields are deliberately omitted unless connected.
@@ -142,7 +153,7 @@ export async function GET(request: Request, { params }: RouteContext) {
   const connectedProfile = await publicProfile(profile);
   const connectedLinks = await Promise.all((privateLinks || []).map(async (link) => ({
     ...link,
-    url: link.type === 'qr' ? await signedProfileMediaUrl(link.url, 3600) : link.url,
+    url: link.type === 'qr' ? await safeSignedMedia(link.url) : link.url,
   })));
 
   const response = NextResponse.json({

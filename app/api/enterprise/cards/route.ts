@@ -1,7 +1,19 @@
 import { NextResponse } from 'next/server';
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { verifyOrgSessionCookieValue, COOKIE_NAME } from '@/lib/orgSession';
+
+function isAllowedOrigin(origin: string | null): boolean {
+  if (!origin) return false;
+  const allowed = [
+    process.env.NEXT_PUBLIC_SITE_URL,
+    'https://nfc-pulse-wine.vercel.app',
+  ].filter((value): value is string => Boolean(value));
+  if (process.env.NODE_ENV !== 'production') {
+    allowed.push('http://localhost:3000');
+  }
+  return allowed.some((allowedOrigin) => origin === allowedOrigin);
+}
 
 async function requireOrgId(): Promise<string | null> {
   const cookieStore = await cookies();
@@ -12,16 +24,30 @@ export async function GET() {
   const orgId = await requireOrgId();
   if (!orgId) return NextResponse.json({ error: 'Not authenticated.' }, { status: 401 });
   const { data, error } = await supabaseAdmin
-    .from('hardware_cards').select('*').eq('org_id', orgId).order('card_code', { ascending: true });
+    .from('hardware_cards')
+    .select('id, card_code, status, employee_name, employee_title, email, tap_count, org_id, created_at')
+    .eq('org_id', orgId)
+    .order('card_code', { ascending: true });
   if (error) return NextResponse.json({ error: 'Failed to load cards.' }, { status: 500 });
   return NextResponse.json({ cards: data });
 }
 
 export async function POST(request: Request) {
+  const headerStore = await headers();
+  if (!isAllowedOrigin(headerStore.get('origin'))) {
+    return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+  }
+
   const orgId = await requireOrgId();
   if (!orgId) return NextResponse.json({ error: 'Not authenticated.' }, { status: 401 });
 
-  const { cardCode, employeeName, employeeTitle, employeeEmail } = await request.json();
+  let body: { cardCode?: string; employeeName?: string; employeeTitle?: string; employeeEmail?: string };
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json({ error: 'Invalid request body.' }, { status: 400 });
+  }
+  const { cardCode, employeeName, employeeTitle, employeeEmail } = body;
   if (!cardCode || !employeeName || !employeeEmail) {
     return NextResponse.json({ error: 'Missing required fields.' }, { status: 400 });
   }
@@ -89,7 +115,9 @@ export async function POST(request: Request) {
     ? updateQuery.eq('org_id', orgId)
     : updateQuery.is('org_id', null).eq('status', 'UNCLAIMED');
 
-  const { data, error } = await updateQuery.select().maybeSingle();
+  const { data, error } = await updateQuery
+    .select('id, card_code, status, employee_name, employee_title, email, tap_count, org_id, created_at')
+    .maybeSingle();
 
   if (error) {
     console.error('[enterprise/cards POST] card update failed:', error.message);

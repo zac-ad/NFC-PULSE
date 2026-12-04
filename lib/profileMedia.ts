@@ -60,11 +60,18 @@ export function getProfileMediaPath(value: string | null | undefined): string | 
   return path;
 }
 
-export function canonicalProfileMediaUrl(value: string | null | undefined): string {
+export function canonicalProfileMediaUrl(
+  value: string | null | undefined,
+  expectedProfileId?: string
+): string {
   if (!value?.trim()) return '';
 
   const path = getProfileMediaPath(value);
   if (!path) throw new Error('Invalid profile media URL.');
+
+  if (expectedProfileId && !path.startsWith(`${expectedProfileId}/`)) {
+    throw new Error('Media URL does not belong to this profile.');
+  }
 
   const base = process.env.NEXT_PUBLIC_SUPABASE_URL;
   if (!base) throw new Error('NEXT_PUBLIC_SUPABASE_URL is not set.');

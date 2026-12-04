@@ -13,7 +13,7 @@ export async function GET(request: Request) {
   const clearActivationCookie = (response: NextResponse) => {
     response.cookies.set('pulse_activation_request', '', {
       httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax',
-      path: '/auth/callback', maxAge: 0,
+      path: '/', maxAge: 0,
     });
     return response;
   };

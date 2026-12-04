@@ -1,9 +1,26 @@
 import { NextResponse } from 'next/server';
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { verifyOrgSessionCookieValue, COOKIE_NAME } from '@/lib/orgSession';
 
+function isAllowedOrigin(origin: string | null): boolean {
+  if (!origin) return false;
+  const allowed = [
+    process.env.NEXT_PUBLIC_SITE_URL,
+    'https://nfc-pulse-wine.vercel.app',
+  ].filter((value): value is string => Boolean(value));
+  if (process.env.NODE_ENV !== 'production') {
+    allowed.push('http://localhost:3000');
+  }
+  return allowed.some((allowedOrigin) => origin === allowedOrigin);
+}
+
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  const headerStore = await headers();
+  if (!isAllowedOrigin(headerStore.get('origin'))) {
+    return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+  }
+
   const cookieStore = await cookies();
   const orgId = verifyOrgSessionCookieValue(cookieStore.get(COOKIE_NAME)?.value);
   if (!orgId) return NextResponse.json({ error: 'Not authenticated.' }, { status: 401 });

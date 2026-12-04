@@ -26,11 +26,17 @@ function SignUpForm() {
       email: email.trim().toLowerCase(),
       options: {
         emailRedirectTo: typeof window !== 'undefined'
-          ? `${window.location.origin}/dashboard?preset=${preset}`
+          ? `${window.location.origin}/auth/callback?next=${encodeURIComponent(`/dashboard?preset=${preset}`)}`
           : undefined,
       },
     });
-    if (err) { setError('Something went wrong. Please try again.'); }
+    if (err) {
+      setError(
+        err.message.toLowerCase().includes('rate')
+          ? 'Too many emails sent recently. Please wait a minute and try again.'
+          : 'Could not send your sign-in link. Please try again.'
+      );
+    }
     else { setSent(true); }
     setLoading(false);
   };

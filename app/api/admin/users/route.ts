@@ -11,7 +11,13 @@ export async function DELETE(request: Request) {
   const check = await requireAdmin(request);
   if (!check.ok) return check.response;
 
-  const { account_id } = await request.json();
+  let body: { account_id?: string };
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json({ error: 'Invalid request body.' }, { status: 400 });
+  }
+  const { account_id } = body;
   if (!account_id) {
     return NextResponse.json({ error: 'account_id is required.' }, { status: 400 });
   }
@@ -70,10 +76,23 @@ export async function DELETE(request: Request) {
     }
   }
 
-  // Release every card owned by every profile in this account. Generate a
+  // Release every card owned by this account or any of its profiles. Generate a
   // fresh activation secret for each card and clear all user-specific
   // lifecycle state. NFC protection fields are intentionally untouched:
   // deleting a user must not change the physical NTAG21x state.
+  const cardsById = new Map<string, { id: string; card_code: string }>();
+
+  const { data: accountCards, error: accountCardsError } = await supabaseAdmin
+    .from('hardware_cards')
+    .select('id, card_code')
+    .eq('account_id', account_id);
+
+  if (accountCardsError) {
+    console.error('[admin/users DELETE] account card lookup:', accountCardsError.message);
+    return NextResponse.json({ error: 'Could not load assigned cards.' }, { status: 500 });
+  }
+  for (const c of accountCards || []) cardsById.set(c.id, c);
+
   if (profileIds.length > 0) {
     const { data: cards, error: cardsError } = await supabaseAdmin
       .from('hardware_cards')
@@ -84,37 +103,41 @@ export async function DELETE(request: Request) {
       console.error('[admin/users DELETE] card lookup:', cardsError.message);
       return NextResponse.json({ error: 'Could not load assigned cards.' }, { status: 500 });
     }
+    for (const c of cards || []) cardsById.set(c.id, c);
+  }
 
-    for (const card of cards || []) {
-      const activationSecret = generateActivationSecret();
+  for (const card of cardsById.values()) {
+    const activationSecret = generateActivationSecret();
 
-      const { error: sessionsError } = await supabaseAdmin
-        .from('viewer_sessions')
-        .delete()
-        .eq('card_id', card.id);
+    const { error: sessionsError } = await supabaseAdmin
+      .from('viewer_sessions')
+      .delete()
+      .eq('card_id', card.id);
 
-      if (sessionsError) {
-        console.error('[admin/users DELETE] viewer session cleanup:', sessionsError.message);
-        return NextResponse.json({ error: 'Could not clear card sessions.' }, { status: 500 });
-      }
+    if (sessionsError) {
+      console.error('[admin/users DELETE] viewer session cleanup:', sessionsError.message);
+      return NextResponse.json({ error: 'Could not clear card sessions.' }, { status: 500 });
+    }
 
-      const { error: releaseError } = await supabaseAdmin
-        .from('hardware_cards')
-        .update({
-          status: 'UNCLAIMED',
-          profile_id: null,
-          tap_count: 0,
-          pending_card_code: null,
-          pending_card_code_created_at: null,
-          activation_secret_hash: hashActivationSecret(activationSecret),
-          activation_secret_issued_at: new Date().toISOString(),
-        })
-        .eq('id', card.id);
+    const { error: releaseError } = await supabaseAdmin
+      .from('hardware_cards')
+      .update({
+        status: 'UNCLAIMED',
+        profile_id: null,
+        account_id: null,
+        active_mode: null,
+        activated_at: null,
+        tap_count: 0,
+        pending_card_code: null,
+        pending_card_code_created_at: null,
+        activation_secret_hash: hashActivationSecret(activationSecret),
+        activation_secret_issued_at: new Date().toISOString(),
+      })
+      .eq('id', card.id);
 
-      if (releaseError) {
-        console.error('[admin/users DELETE] card release:', releaseError.message);
-        return NextResponse.json({ error: 'Could not release assigned card.' }, { status: 500 });
-      }
+    if (releaseError) {
+      console.error('[admin/users DELETE] card release:', releaseError.message);
+      return NextResponse.json({ error: 'Could not release assigned card.' }, { status: 500 });
     }
   }
 

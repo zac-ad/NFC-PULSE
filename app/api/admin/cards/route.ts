@@ -13,7 +13,9 @@ export async function GET(request: Request) {
 
   const { data, error } = await supabaseAdmin
     .from('hardware_cards')
-    .select('*, profiles(full_name, email, slug, account_id)')
+    .select(
+      'id, card_code, status, profile_id, account_id, active_mode, activated_at, created_at, org_id, tap_count, pending_card_code, pending_card_code_created_at, activation_secret_issued_at, nfc_protection_status, nfc_password_issued_at, nfc_protected_at, profiles(full_name, email, slug, account_id)'
+    )
     .order('created_at', { ascending: false });
 
   if (error) {
@@ -64,7 +66,13 @@ export async function PATCH(request: Request) {
   const check = await requireAdmin(request);
   if (!check.ok) return check.response;
 
-  const { card_id, action } = await request.json();
+  let body: { card_id?: string; action?: string };
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json({ error: 'Invalid request body.' }, { status: 400 });
+  }
+  const { card_id, action } = body;
   if (!card_id || !action) {
     return NextResponse.json({ error: 'card_id and action are required.' }, { status: 400 });
   }
@@ -107,11 +115,32 @@ export async function PATCH(request: Request) {
 
   if (action === 'release') {
     const activationSecret = generateActivationSecret();
+
+    const { error: sessionsError } = await supabaseAdmin
+      .from('viewer_sessions')
+      .delete()
+      .eq('card_id', card_id);
+
+    if (sessionsError) {
+      console.error('[admin/cards release] viewer session cleanup:', sessionsError.message);
+      return NextResponse.json({ error: 'Could not clear card sessions.' }, { status: 500 });
+    }
+
     const { error } = await supabaseAdmin
       .from('hardware_cards')
       .update({
         status: 'UNCLAIMED',
         profile_id: null,
+        account_id: null,
+        active_mode: null,
+        activated_at: null,
+        tap_count: 0,
+        pending_card_code: null,
+        pending_card_code_created_at: null,
+        org_id: null,
+        employee_name: null,
+        employee_title: null,
+        email: null,
         activation_secret_hash: hashActivationSecret(activationSecret),
         activation_secret_issued_at: new Date().toISOString(),
       })

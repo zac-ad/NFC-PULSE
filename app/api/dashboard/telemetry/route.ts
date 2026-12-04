@@ -21,7 +21,7 @@ async function getUserEmail(request: Request): Promise<string | null> {
   );
 
   const { data: { user } } = await client.auth.getUser(token);
-  return user?.email || null;
+  return user?.email ? user.email.trim().toLowerCase() : null;
 }
 
 export async function GET(request: Request) {
@@ -39,6 +39,7 @@ export async function GET(request: Request) {
     .from('accounts')
     .select('id')
     .eq('email', userEmail)
+    .eq('deletion_status', 'ACTIVE')
     .maybeSingle();
 
   if (accountError) {

@@ -28,7 +28,9 @@ function AuthForm() {
     const { error } = await supabase.auth.signInWithOtp({
       email: email.trim().toLowerCase(),
       options: {
-        emailRedirectTo: typeof window !== 'undefined' ? `${window.location.origin}/dashboard?preset=${preset}` : undefined,
+        emailRedirectTo: typeof window !== 'undefined'
+          ? `${window.location.origin}/auth/callback?next=${encodeURIComponent(`/dashboard?preset=${preset}`)}`
+          : undefined,
       },
     });
 

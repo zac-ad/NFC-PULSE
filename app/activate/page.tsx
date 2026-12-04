@@ -38,6 +38,8 @@ function ActivateContent() {
   const [consent, setConsent] = useState(false);
 
   const [loading, setLoading] = useState(false);
+  const [resending, setResending] = useState(false);
+  const [resendStatus, setResendStatus] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [loginLinkSent, setLoginLinkSent] = useState<boolean | null>(null);
 
@@ -124,6 +126,7 @@ function ActivateContent() {
       }
 
       setLoginLinkSent(true);
+      setResendStatus(null);
       setMessage({
         type: 'success',
         text: json.message || `Check your email at ${email.trim().toLowerCase()} to verify ownership and finish activating your card.`,
@@ -134,6 +137,37 @@ function ActivateContent() {
     }
 
     setLoading(false);
+  };
+
+  const handleResend = async () => {
+    if (resending || !cardCode || !activationSecret || !email || !slug || !fullName || !profileType) return;
+    setResending(true);
+    setResendStatus(null);
+    try {
+      const res = await fetch('/api/activate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          cardCode: cardCode.trim().toUpperCase(),
+          activationSecret: activationSecret.trim(),
+          fullName: fullName.trim(),
+          email: email.trim().toLowerCase(),
+          slug: slug.trim(),
+          profileType,
+          consent,
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setResendStatus({ type: 'error', text: json.error || 'Could not resend verification email. Please wait a moment and try again.' });
+      } else {
+        setResendStatus({ type: 'success', text: `Sent a fresh link to ${email.trim().toLowerCase()}.` });
+      }
+    } catch {
+      setResendStatus({ type: 'error', text: 'Connection error. Please try again.' });
+    } finally {
+      setResending(false);
+    }
   };
 
   // ── Step 1: Choose identity type ────────────────────────────────────────────
@@ -231,12 +265,34 @@ function ActivateContent() {
             <h1 className="font-serif text-2xl text-[#f2f0eb]">
               {loginLinkSent ? 'Check your email.' : 'Activation pending.'}
             </h1>
-            <p className="text-[14px] text-[#f2f0eb]/50 leading-relaxed max-w-xs mx-auto">
-              {message.text}
+            <p className="text-[14px] text-[#f2f0eb]/60 leading-relaxed max-w-xs mx-auto">
+              We sent a verification link to <span className="text-white font-medium">{email.trim().toLowerCase()}</span>.
             </p>
-            <p className="text-[12px] text-[#f2f0eb]/30 leading-relaxed max-w-xs mx-auto">
-              Open the email from PULSE and click the verification link to finish. Check your Spam folder if you don&rsquo;t see it within a minute.
+            <p className="text-[12px] text-[#f2f0eb]/35 leading-relaxed max-w-xs mx-auto">
+              Open that email and click the link to activate your card and enter your dashboard. Check your Spam or All Mail folder if you don&rsquo;t see it within a minute.
             </p>
+          </div>
+          {resendStatus && (
+            <p className={`text-[12px] ${resendStatus.type === 'success' ? 'text-emerald-400' : 'text-red-400'}`} role="status">
+              {resendStatus.text}
+            </p>
+          )}
+          <div className="space-y-3">
+            <button
+              type="button"
+              onClick={handleResend}
+              disabled={resending}
+              className="w-full py-3 rounded-xl bg-white/10 text-white text-[13px] font-medium hover:bg-white/15 transition-colors disabled:opacity-40"
+            >
+              {resending ? 'Sending fresh link…' : 'Resend verification email'}
+            </button>
+            <button
+              type="button"
+              onClick={() => { setMessage(null); setResendStatus(null); }}
+              className="text-[12px] text-[#f2f0eb]/40 hover:text-[#f2f0eb]/80 transition-colors"
+            >
+              Wrong email? Edit details
+            </button>
           </div>
           <p className="text-[12px] text-[#f2f0eb]/25">
             Already verified?{' '}
