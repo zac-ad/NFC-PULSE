@@ -132,7 +132,7 @@ const renderPlatformIcon = (title: string, url: string) => {
 // ── Session expired overlay ──────────────────────────────────────────────────
 // Sits on top of the profile — does not unmount or replace any layout.
 // Matches the existing dark aesthetic of the profile page.
-function SessionExpiredOverlay({ reason }: { reason: string }) {
+function SessionExpiredOverlay({ reason, onDismiss }: { reason: string; onDismiss: () => void }) {
   const isBlocked = reason === 'card_blocked';
   const isVerificationFailed = reason === 'verification_failed';
   return (
@@ -154,6 +154,15 @@ function SessionExpiredOverlay({ reason }: { reason: string }) {
                 : 'Tap the card again to reconnect.'}
           </p>
         </div>
+        {!isBlocked && (
+          <button
+            type="button"
+            onClick={onDismiss}
+            className="w-full py-2.5 rounded-xl border border-neutral-800 bg-neutral-900 text-xs font-medium text-neutral-300 hover:text-white hover:border-neutral-700 transition-colors"
+          >
+            Continue to public profile
+          </button>
+        )}
       </div>
     </div>
   );
@@ -402,7 +411,7 @@ function PublicProfilePageInner() {
 
   // ── Session ping ───────────────────────────────────────────────────────────
   const pingSession = useCallback(async () => {
-    if (!sessionMode || sessionExpired) return;
+    if (!connected || sessionExpired) return;
     try {
       const res = await fetch('/api/viewer-session');
       if (!res.ok) {
@@ -428,17 +437,17 @@ function PublicProfilePageInner() {
     } catch {
       // Network failure — don't expire the session, try again next interval
     }
-  }, [sessionMode, sessionExpired]);
+  }, [connected, sessionExpired]);
 
   // Activity handler — debounced to max once per minute
   const handleActivity = useCallback(() => {
-    if (!sessionMode || sessionExpired) return;
+    if (!connected || sessionExpired) return;
     const now = Date.now();
     if (now - lastPingRef.current > 60_000) {
       lastPingRef.current = now;
       pingSession();
     }
-  }, [sessionMode, sessionExpired, pingSession]);
+  }, [connected, sessionExpired, pingSession]);
 
   // ── Effects ────────────────────────────────────────────────────────────────
   useEffect(() => {
@@ -464,17 +473,17 @@ function PublicProfilePageInner() {
     }
   }, [slug]);
 
-  // Viewer session: validate on mount, then ping every 5 minutes
+  // Remove the non-secret ?session=1 marker from the visible/shareable URL.
   useEffect(() => {
     if (!sessionMode) return;
-
-    // Remove the non-secret marker from the visible/shareable URL. The
-    // HttpOnly session cookie remains available to the API.
     router.replace(`/p/${slug}`);
+  }, [sessionMode, router, slug]);
 
-    // Initial validation
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    pingSession();
+  // Viewer session monitor: runs only after /api/profile-view confirms an
+  // active connected session, so cookie-blocked browsers still see the live
+  // public profile instead of a premature "Session ended." overlay.
+  useEffect(() => {
+    if (!connected || sessionExpired) return;
 
     // 5-minute recurring ping to refresh timer and re-check card status
     pingIntervalRef.current = setInterval(pingSession, 5 * 60 * 1000);
@@ -490,7 +499,7 @@ function PublicProfilePageInner() {
       window.removeEventListener('scroll', handleActivity);
       window.removeEventListener('touchstart', handleActivity);
     };
-  }, [sessionMode, pingSession, handleActivity, router, slug]);
+  }, [connected, sessionExpired, pingSession, handleActivity]);
 
   // ── Loading state ──────────────────────────────────────────────────────────
   if (loading) {
@@ -531,7 +540,12 @@ function PublicProfilePageInner() {
   return (
     <>
       <ProfileContent profile={profile} links={links} connected={connected} />
-      {sessionExpired && <SessionExpiredOverlay reason={sessionExpireReason} />}
+      {sessionExpired && (
+        <SessionExpiredOverlay
+          reason={sessionExpireReason}
+          onDismiss={() => setSessionExpired(false)}
+        />
+      )}
     </>
   );
 }

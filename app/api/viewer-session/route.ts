@@ -17,14 +17,24 @@ function noStoreJson(body: unknown, init?: ResponseInit) {
   return response;
 }
 
+function clearViewerSessionCookie(response: NextResponse) {
+  response.cookies.set('__Host-pulse_viewer_session', '', {
+    httpOnly: true,
+    secure: true,
+    sameSite: 'lax',
+    path: '/',
+    maxAge: 0,
+  });
+  return response;
+}
+
 export async function GET() {
   const cookieStore = await cookies();
   const token = cookieStore.get('__Host-pulse_viewer_session')?.value;
 
   if (!token || token.length !== 64 || !/^[0-9a-f]{64}$/.test(token)) {
     const response = noStoreJson({ active: false, reason: 'invalid_session' }, { status: 401 });
-    response.cookies.delete('__Host-pulse_viewer_session');
-    return response;
+    return clearViewerSessionCookie(response);
   }
 
   const tokenHash = createHash('sha256').update(token).digest('hex');
@@ -42,15 +52,13 @@ export async function GET() {
 
   if (!session) {
     const response = noStoreJson({ active: false, reason: 'not_found' });
-    response.cookies.delete('__Host-pulse_viewer_session');
-    return response;
+    return clearViewerSessionCookie(response);
   }
 
   if (new Date(session.expires_at) <= new Date()) {
     await supabaseAdmin.from('viewer_sessions').delete().eq('id', session.id);
     const response = noStoreJson({ active: false, reason: 'expired' });
-    response.cookies.delete('__Host-pulse_viewer_session');
-    return response;
+    return clearViewerSessionCookie(response);
   }
 
   const { data: card, error: cardError } = await supabaseAdmin
@@ -67,8 +75,7 @@ export async function GET() {
   if (!card || card.status !== 'ACTIVE') {
     await supabaseAdmin.from('viewer_sessions').delete().eq('id', session.id);
     const response = noStoreJson({ active: false, reason: 'card_blocked' });
-    response.cookies.delete('__Host-pulse_viewer_session');
-    return response;
+    return clearViewerSessionCookie(response);
   }
 
   const now = new Date();
@@ -84,7 +91,8 @@ export async function GET() {
     return noStoreJson({ active: true, expires_at: session.expires_at });
   }
 
-  cookieStore.set('__Host-pulse_viewer_session', token, {
+  const response = noStoreJson({ active: true, expires_at: newExpiry });
+  response.cookies.set('__Host-pulse_viewer_session', token, {
     httpOnly: true,
     secure: true,
     sameSite: 'lax',
@@ -92,7 +100,7 @@ export async function GET() {
     maxAge: INACTIVITY_MINUTES * 60,
   });
 
-  return noStoreJson({ active: true, expires_at: newExpiry });
+  return response;
 }
 
 export async function POST() {

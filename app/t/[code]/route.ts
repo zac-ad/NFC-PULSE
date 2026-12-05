@@ -112,9 +112,22 @@ export async function GET(request: Request, { params }: { params: Promise<{ code
 
     if (!viewerToken) return NextResponse.redirect(new URL(`/p/${profileSlug}`, request.url));
 
-    // Set the bearer credential only on the redirect response. This route is a
-    // Route Handler so the HttpOnly cookie is set in a supported response boundary.
-    const response = NextResponse.redirect(new URL(`/p/${profileSlug}?session=1`, request.url));
+    // Commit the HttpOnly __Host- viewer session cookie on a 200 OK document
+    // response before navigating to the profile page. iOS Safari / WebKit ITP
+    // can drop Set-Cookie headers attached to 307 redirects launched from
+    // external NFC tag taps; returning 200 OK with an instant client handoff
+    // ensures Safari persists the first-party cookie before /p/[slug] loads.
+    // viewerToken is NEVER placed in the URL, HTML, or inline script.
+    const targetPath = `/p/${encodeURIComponent(profileSlug)}?session=1`;
+    const html = `<!doctype html><html><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><meta http-equiv="refresh" content="0;url=${targetPath}"/><title>PULSE</title><style>html,body{margin:0;height:100%;background:#000}</style></head><body><script>window.location.replace(${JSON.stringify(targetPath)});</script></body></html>`;
+
+    const response = new NextResponse(html, {
+      status: 200,
+      headers: {
+        'Content-Type': 'text/html; charset=utf-8',
+        'Cache-Control': 'private, no-store, max-age=0',
+      },
+    });
     response.cookies.set('__Host-pulse_viewer_session', viewerToken, {
       httpOnly: true,
       secure: true,
