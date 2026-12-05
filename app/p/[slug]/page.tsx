@@ -18,7 +18,7 @@
 'use client';
 
 import { useEffect, useState, useRef, useCallback, Suspense } from 'react';
-import { useParams, useRouter, useSearchParams } from 'next/navigation';
+import { useParams, useSearchParams } from 'next/navigation';
 
 interface LinkItem {
   id: string;
@@ -45,32 +45,63 @@ interface ProfileData {
 
 const resolveDeepLink = (urlStr: string) => {
   if (!urlStr) return '#';
-  const cleanUrl = urlStr.trim();
+  const trimmed = urlStr.trim();
+  if (!trimmed) return '#';
 
-  if (cleanUrl.includes('instagram.com/')) {
-    const handle = cleanUrl.split('instagram.com/')[1]?.split('/')[0]?.replace('@', '');
-    if (handle) return `instagram://user?username=${handle}`;
+  const candidate = /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(trimmed)
+    ? trimmed
+    : `https://${trimmed}`;
+
+  let parsed: URL;
+  try {
+    parsed = new URL(candidate);
+  } catch {
+    return '#';
   }
-  if (cleanUrl.includes('linkedin.com/in/')) {
-    const handle = cleanUrl.split('linkedin.com/in/')[1]?.split('/')[0];
-    if (handle) return `linkedin://profile/${handle}`;
+
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    return '#';
   }
-  if (cleanUrl.includes('wa.me/') || cleanUrl.includes('api.whatsapp.com/')) {
-    const number = cleanUrl.split('/').pop()?.replace(/[^0-9]/g, '');
-    if (number) return `whatsapp://send?phone=${number}`;
+
+  const host = parsed.hostname.toLowerCase();
+
+  // Use modern HTTPS Universal Links / App Links instead of deprecated custom
+  // app URL schemes so iOS and Android open the native app cleanly or fall
+  // back to the browser when the app is not installed.
+  if (host === 'instagram.com' || host === 'www.instagram.com' || host === 'm.instagram.com') {
+    const match = parsed.pathname.match(/^\/@?([A-Za-z0-9._]+)\/?$/);
+    const reserved = new Set(['p', 'reel', 'reels', 'stories', 'explore', 'tv', 'accounts', 'direct']);
+    if (match && !reserved.has(match[1].toLowerCase())) {
+      return `https://www.instagram.com/${match[1]}/`;
+    }
+    parsed.searchParams.delete('igsh');
+    parsed.searchParams.delete('hvrq');
+    return parsed.toString();
   }
-  if (cleanUrl.includes('twitter.com/') || cleanUrl.includes('x.com/')) {
-    const handle = cleanUrl.split(/\/(twitter|x)\.com\//)[2]?.split('/')[0];
-    if (handle) return `twitter://user?screen_name=${handle}`;
+
+  if (host === 'facebook.com' || host === 'www.facebook.com' || host === 'm.facebook.com') {
+    parsed.searchParams.delete('fbclid');
+    return parsed.toString();
   }
-  if (cleanUrl.includes('facebook.com/')) {
-    return `fb://facewebmodal/f?href=${encodeURIComponent(cleanUrl)}`;
+
+  if (host === 'wa.me' || host === 'api.whatsapp.com') {
+    const numberFromPath = parsed.pathname.replace(/[^0-9]/g, '');
+    const numberFromQuery = (parsed.searchParams.get('phone') || '').replace(/[^0-9]/g, '');
+    const number = numberFromPath || numberFromQuery;
+    if (number) {
+      return `https://wa.me/${number}`;
+    }
+    return parsed.toString();
   }
-  return cleanUrl.startsWith('http') ? cleanUrl : `https://${cleanUrl}`;
+
+  parsed.searchParams.delete('fbclid');
+  return parsed.toString();
 };
 
 const renderPlatformIcon = (title: string, url: string) => {
-  const c = `${title} ${url}`.toLowerCase();
+  const titleLower = title.toLowerCase();
+  const urlLower = url.toLowerCase();
+  const c = `${titleLower} ${urlLower}`;
 
   if (c.includes('instagram')) {
     return (
@@ -114,10 +145,17 @@ const renderPlatformIcon = (title: string, url: string) => {
       </svg>
     );
   }
-  if (c.includes('github')) {
+  if (titleLower.includes('github') || urlLower.includes('github.com')) {
     return (
       <svg className="w-5 h-5 text-neutral-400 group-hover:text-white transition-colors fill-current" viewBox="0 0 24 24">
         <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/>
+      </svg>
+    );
+  }
+  if (titleLower.includes('website') || titleLower.includes('portfolio') || titleLower.includes('site')) {
+    return (
+      <svg className="w-5 h-5 text-neutral-400 group-hover:text-white transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" d="M12 21a9 9 0 100-18 9 9 0 000 18zm0 0c2.21 0 4-4.03 4-9s-1.79-9-4-9m0 18c-2.21 0-4-4.03-4-9s1.79-9 4-9M3.6 9h16.8M3.6 15h16.8" />
       </svg>
     );
   }
@@ -389,7 +427,6 @@ function ProfileContent({ profile, links, connected }: { profile: ProfileData; l
 function PublicProfilePageInner() {
   const params = useParams();
   const searchParams = useSearchParams();
-  const router = useRouter();
   const rawSlug = params?.slug;
   const slug = typeof rawSlug === 'string' ? rawSlug : Array.isArray(rawSlug) ? rawSlug[0] : '';
   // session=1 is only a non-secret navigation marker. The actual viewer
@@ -451,33 +488,59 @@ function PublicProfilePageInner() {
 
   // ── Effects ────────────────────────────────────────────────────────────────
   useEffect(() => {
-    if (slug) {
-      (async () => {
-        setLoading(true);
-        try {
-          const res = await fetch(`/api/profile-view/${encodeURIComponent(slug)}`, { cache: 'no-store' });
-          const payload = await res.json();
-          const profData = payload.profile || null;
+    if (!slug) return;
+    let cancelled = false;
 
-          if (profData) {
-            setProfile(profData);
-            setConnected(payload.connected === true);
-            setLinks(payload.links || []);
-            document.title = `PULSE | ${profData.full_name || 'Card'}`;
+    (async () => {
+      setLoading(true);
+      try {
+        const fetchProfileView = async () => {
+          const res = await fetch(`/api/profile-view/${encodeURIComponent(slug)}`, {
+            cache: 'no-store',
+            credentials: 'same-origin',
+          });
+          return res.json();
+        };
+
+        let payload = await fetchProfileView();
+
+        // iOS Safari WebKit can briefly delay committing Set-Cookie from the
+        // /t/[code] handoff before the first client fetch fires. Retry once
+        // after 150ms when arriving from a physical tap (?session=1).
+        if (!cancelled && sessionMode && payload?.profile && !payload.connected) {
+          await new Promise((resolve) => setTimeout(resolve, 150));
+          if (!cancelled) {
+            payload = await fetchProfileView();
           }
-        } catch (error) {
-          console.error('[profile] failed to load profile:', error);
         }
-        setLoading(false);
-      })();
-    }
-  }, [slug]);
 
-  // Remove the non-secret ?session=1 marker from the visible/shareable URL.
-  useEffect(() => {
-    if (!sessionMode) return;
-    router.replace(`/p/${slug}`);
-  }, [sessionMode, router, slug]);
+        if (cancelled) return;
+
+        const profData = payload.profile || null;
+        if (profData) {
+          setProfile(profData);
+          setConnected(payload.connected === true);
+          setLinks(payload.links || []);
+          document.title = `PULSE | ${profData.full_name || 'Card'}`;
+        }
+
+        // Remove the non-secret ?session=1 marker from the visible/shareable URL
+        // without triggering a concurrent Next.js router navigation.
+        if (sessionMode && typeof window !== 'undefined' && window.history?.replaceState) {
+          window.history.replaceState(null, '', `/p/${slug}`);
+        }
+      } catch (error) {
+        console.error('[profile] failed to load profile:', error);
+      }
+      if (!cancelled) {
+        setLoading(false);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [slug, sessionMode]);
 
   // Viewer session monitor: runs only after /api/profile-view confirms an
   // active connected session, so cookie-blocked browsers still see the live

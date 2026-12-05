@@ -119,7 +119,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ code
     // ensures Safari persists the first-party cookie before /p/[slug] loads.
     // viewerToken is NEVER placed in the URL, HTML, or inline script.
     const targetPath = `/p/${encodeURIComponent(profileSlug)}?session=1`;
-    const html = `<!doctype html><html><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><meta http-equiv="refresh" content="0;url=${targetPath}"/><title>PULSE</title><style>html,body{margin:0;height:100%;background:#000}</style></head><body><script>window.location.replace(${JSON.stringify(targetPath)});</script></body></html>`;
+    const html = `<!doctype html><html><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><noscript><meta http-equiv="refresh" content="0;url=${targetPath}"/></noscript><title>PULSE</title><style>html,body{margin:0;height:100%;background:#000}</style></head><body><script>setTimeout(function(){window.location.replace(${JSON.stringify(targetPath)});},40);</script></body></html>`;
 
     const response = new NextResponse(html, {
       status: 200,
