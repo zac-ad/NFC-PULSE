@@ -3,6 +3,7 @@
 import { useState, useEffect, Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
+import { createSupabaseBrowserClient } from '@/lib/supabaseBrowser';
 
 // Slug rules: lowercase letters, numbers, hyphens only. No leading/trailing hyphens.
 const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -43,6 +44,12 @@ function ActivateContent() {
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [loginLinkSent, setLoginLinkSent] = useState<boolean | null>(null);
 
+  const [sessionEmail, setSessionEmail] = useState<string | null>(null);
+  const [accessToken, setAccessToken] = useState<string | null>(null);
+  const [claiming, setClaiming] = useState(false);
+  const [claimError, setClaimError] = useState<string | null>(null);
+  const [signingOut, setSigningOut] = useState(false);
+
   // Sync cardCode if URL param arrives late (Suspense boundary)
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -51,6 +58,29 @@ function ActivateContent() {
 
   useEffect(() => {
     document.title = 'PULSE | Activate Card';
+
+    const supabase = createSupabaseBrowserClient();
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      if (session?.user?.email && session.access_token) {
+        setSessionEmail(session.user.email);
+        setAccessToken(session.access_token);
+      } else {
+        setSessionEmail(null);
+        setAccessToken(null);
+      }
+    });
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (session?.user?.email && session.access_token) {
+        setSessionEmail(session.user.email);
+        setAccessToken(session.access_token);
+      } else {
+        setSessionEmail(null);
+        setAccessToken(null);
+      }
+    });
+
+    return () => subscription.unsubscribe();
   }, []);
 
   const handleSelectType = (type: 'PROFESSIONAL' | 'PERSONAL') => {
@@ -169,6 +199,144 @@ function ActivateContent() {
       setResending(false);
     }
   };
+
+  const handleInstantClaim = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!accessToken) return;
+    if (!cardCode.trim() || !activationSecret.trim()) {
+      setClaimError('Please enter both your card code and activation secret.');
+      return;
+    }
+
+    setClaiming(true);
+    setClaimError(null);
+    try {
+      const res = await fetch('/api/activate/claim', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${accessToken}`,
+        },
+        body: JSON.stringify({
+          cardCode: cardCode.trim().toUpperCase(),
+          activationSecret: activationSecret.trim(),
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.success) {
+        setClaimError(json.error || 'Could not pair this card. Check the details and try again.');
+        setClaiming(false);
+        return;
+      }
+      if (typeof window !== 'undefined') {
+        window.location.replace('/dashboard?activated=1');
+      } else {
+        router.replace('/dashboard?activated=1');
+      }
+    } catch {
+      setClaimError('Connection error. Please try again.');
+      setClaiming(false);
+    }
+  };
+
+  const handleSignOutForGift = async () => {
+    setSigningOut(true);
+    setClaimError(null);
+    try {
+      const supabase = createSupabaseBrowserClient();
+      await supabase.auth.signOut();
+      setSessionEmail(null);
+      setAccessToken(null);
+    } finally {
+      setSigningOut(false);
+    }
+  };
+
+  // ── Instant pairing for already-signed-in users ─────────────────────────────
+  if (sessionEmail && accessToken) {
+    return (
+      <main className="min-h-screen bg-[#0a0a0a] text-[#f2f0eb] font-sans flex flex-col">
+        <header className="px-6 pt-8 pb-0 flex items-center justify-between">
+          <Link href="/dashboard" className="inline-flex items-center gap-1.5 text-[#f2f0eb]/35 hover:text-[#f2f0eb]/75 transition-colors">
+            <span className="text-[12px] font-mono tracking-wider">← Dashboard</span>
+          </Link>
+          <span className="text-[11px] font-mono text-[#f2f0eb]/25 tracking-wider">PULSE</span>
+        </header>
+
+        <div className="flex-1 flex flex-col items-center justify-center px-6 py-12">
+          <div className="w-full max-w-sm space-y-7">
+            <div className="space-y-2">
+              <p className="font-mono text-[10px] text-emerald-400/70 tracking-widest uppercase">Instant Pairing</p>
+              <h1 className="font-serif text-3xl text-[#f2f0eb]">Pair card to your account.</h1>
+              <p className="text-[14px] text-[#f2f0eb]/45 leading-relaxed">
+                Signed in as <span className="text-white font-medium">{sessionEmail}</span>. Enter your packaging activation secret to link this card immediately — no extra email needed.
+              </p>
+            </div>
+
+            {claimError && (
+              <div className="px-4 py-3 rounded-xl bg-red-950/30 border border-red-900/50 text-red-400 text-[13px]" role="alert">
+                {claimError}
+              </div>
+            )}
+
+            <form onSubmit={handleInstantClaim} className="space-y-4">
+              <div className="space-y-1.5">
+                <label htmlFor="claim-card-code" className="block text-[10px] font-mono text-[#f2f0eb]/30 tracking-widest uppercase">
+                  Card code
+                </label>
+                <input
+                  id="claim-card-code"
+                  type="text"
+                  value={cardCode}
+                  onChange={e => setCardCode(e.target.value.toUpperCase())}
+                  readOnly={!!codeFromUrl}
+                  placeholder="PULSE-..."
+                  required
+                  className={`w-full bg-[#141414] border border-white/[0.08] rounded-xl px-4 py-3.5 text-[14px] font-mono text-white placeholder:text-white/20 focus:outline-none focus:border-white/25 ${codeFromUrl ? 'opacity-70 cursor-not-allowed' : ''}`}
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <label htmlFor="claim-activation-secret" className="block text-[10px] font-mono text-[#f2f0eb]/30 tracking-widest uppercase">
+                  Activation secret
+                </label>
+                <input
+                  id="claim-activation-secret"
+                  type="password"
+                  value={activationSecret}
+                  onChange={e => setActivationSecret(e.target.value)}
+                  placeholder="Paste activation secret from packaging"
+                  required
+                  autoComplete="off"
+                  className="w-full bg-[#141414] border border-white/[0.08] rounded-xl px-4 py-3.5 text-[14px] text-white placeholder:text-white/20 focus:outline-none focus:border-white/25"
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={claiming}
+                aria-busy={claiming}
+                className="w-full py-3.5 rounded-xl bg-[#f2f0eb] text-black text-[13px] font-semibold hover:bg-white transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                {claiming ? 'Activating card…' : 'Activate card now'}
+              </button>
+            </form>
+
+            <div className="pt-2 text-center border-t border-white/[0.06]">
+              <button
+                type="button"
+                onClick={handleSignOutForGift}
+                disabled={signingOut}
+                className="text-[12px] text-[#f2f0eb]/40 hover:text-[#f2f0eb]/80 transition-colors disabled:opacity-40"
+              >
+                {signingOut ? 'Signing out…' : 'Gifting or using another email? Sign out'}
+              </button>
+            </div>
+          </div>
+        </div>
+      </main>
+    );
+  }
 
   // ── Step 1: Choose identity type ────────────────────────────────────────────
   if (step === 1) {

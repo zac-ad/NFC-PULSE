@@ -47,13 +47,14 @@ export async function GET(request: Request, { params }: { params: Promise<{ code
       const { data: { user } } = await supabaseServerAuth.auth.getUser();
 
       if (user?.email) {
+        const normalizedEmail = user.email.trim().toLowerCase();
         const { data: account } = await supabaseAdmin
           .from('accounts')
           .select('id')
-          .eq('email', user.email)
+          .eq('email', normalizedEmail)
           .maybeSingle();
 
-        isOwner = !!(account && account.id === card.profiles?.account_id);
+        isOwner = !!(account && (account.id === card.account_id || account.id === card.profiles?.account_id));
       }
     } catch (err) {
       console.error('Owner check failed, falling back to normal tap flow:', err);
