@@ -1,36 +1,62 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# PULSE
 
-## Getting Started
+A living identity you carry in your wallet. One tap turns a physical introduction into a lasting digital connection.
 
-First, run the development server:
+PULSE is an NFC-powered digital identity web application built with **Next.js**, **React**, **TypeScript**, **Tailwind CSS**, and **Supabase**.
+
+---
+
+## Features
+
+- **One-Tap Sharing** — Tap a physical PULSE NFC card to open a live digital profile right in the browser, with no app download required.
+- **Professional & Personal Identities** — Maintain separate professional and personal profiles under a single account, tailored to the moment.
+- **Always Up to Date** — Update your name, title, bio, photos, links, and contact details anytime without replacing your physical card.
+- **Selective Sharing** — Control which links and details are publicly visible and which are shared only after a direct card tap.
+- **Actionable Profiles** — Visitors can save your contact directly to their phone, visit your links, or connect using the options you provide.
+- **Built for Individuals & Teams** — Designed for personal networking as well as organization-managed card fleets.
+
+---
+
+## Tech Stack
+
+- **Framework:** [Next.js](https://nextjs.org) (App Router) & [React](https://react.dev)
+- **Language:** TypeScript
+- **Styling:** [Tailwind CSS](https://tailwindcss.com)
+- **Backend:** [Supabase](https://supabase.com)
+
+---
+
+## Local Development
+
+### Prerequisites
+
+- Node.js 20+
+- npm
+
+### Setup
+
+1. Install dependencies:
+
+   ```bash
+   npm install
+   ```
+
+2. Configure your local environment variables in `.env.local`.
+
+3. Start the development server:
+
+   ```bash
+   npm run dev
+   ```
+
+4. Open [http://localhost:3000](http://localhost:3000) in your browser.
+
+### Available Scripts
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm run dev      # Start the development server
+npm run build    # Create a production build
+npm run start    # Start the production server
+npm run lint     # Run ESLint
+npm test         # Run the test suite
 ```
-
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
-
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
-
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
