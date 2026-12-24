@@ -19,6 +19,7 @@
 
 import { useEffect, useState, useRef, useCallback, Suspense } from 'react';
 import { useParams, useSearchParams } from 'next/navigation';
+import Link from 'next/link';
 
 interface LinkItem {
   id: string;
@@ -586,14 +587,30 @@ function PublicProfilePageInner() {
   if (!profile || !profile.is_active) {
     return (
       <div className="min-h-screen bg-black text-white flex items-center justify-center p-4">
-        <div className="max-w-sm w-full bg-neutral-950/90 border border-neutral-800/80 rounded-3xl p-8 text-center space-y-3 shadow-2xl backdrop-blur-xl">
+        <div className="max-w-sm w-full bg-neutral-950/90 border border-neutral-800/80 rounded-3xl p-8 text-center space-y-5 shadow-2xl backdrop-blur-xl">
           <div className="w-12 h-12 bg-neutral-900 border border-neutral-800 text-red-400 rounded-2xl flex items-center justify-center mx-auto text-xl">
             🔒
           </div>
-          <h1 className="text-lg font-bold text-white">Profile Private</h1>
-          <p className="text-xs text-neutral-400">
-            This card is currently disabled by its owner.
-          </p>
+          <div className="space-y-2">
+            <h1 className="text-lg font-bold text-white">Profile Private</h1>
+            <p className="text-xs text-neutral-400">
+              This card is currently unavailable or disabled by its owner.
+            </p>
+          </div>
+          <div className="flex items-center justify-center gap-4 pt-1">
+            <Link
+              href="/portal"
+              className="px-4 py-2 rounded-full bg-white text-black text-xs font-medium hover:bg-neutral-200 transition-colors"
+            >
+              Go to portal
+            </Link>
+            <Link
+              href="/"
+              className="px-4 py-2 rounded-full border border-neutral-800 text-neutral-300 text-xs hover:text-white hover:border-neutral-600 transition-colors"
+            >
+              Return home
+            </Link>
+          </div>
         </div>
       </div>
     );

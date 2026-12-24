@@ -197,6 +197,23 @@ export async function PATCH(request: Request) {
     fields.full_name = cleanName;
   }
 
+  if ('title' in fields) fields.title = String(fields.title ?? '').trim().slice(0, 120);
+  if ('company' in fields) fields.company = String(fields.company ?? '').trim().slice(0, 120);
+  if ('bio' in fields) fields.bio = String(fields.bio ?? '').trim().slice(0, 500);
+  if ('phone' in fields) fields.phone = String(fields.phone ?? '').trim().slice(0, 40);
+  if ('email' in fields) {
+    const cleanEmailField = String(fields.email ?? '').trim().slice(0, 254);
+    if (cleanEmailField && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmailField)) {
+      return NextResponse.json({ error: 'Please enter a valid email address.' }, { status: 400 });
+    }
+    fields.email = cleanEmailField;
+  }
+  if ('is_active' in fields) {
+    if (typeof fields.is_active !== 'boolean') {
+      return NextResponse.json({ error: 'Invalid visibility value.' }, { status: 400 });
+    }
+  }
+
   try {
     if ('avatar_url' in fields && typeof fields.avatar_url === 'string') {
       fields.avatar_url = canonicalProfileMediaUrl(fields.avatar_url, profileId);

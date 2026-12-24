@@ -40,6 +40,27 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Please check the activation details and try again.' }, { status: 400 });
   }
 
+  // Fail fast if the requested slug already belongs to another account, so the
+  // user doesn't waste a verification email and dead-end on /activate/retry.
+  const { data: existingSlugProfile } = await supabaseAdmin
+    .from('profiles')
+    .select('id, account_id, accounts(email)')
+    .eq('slug', cleanSlug)
+    .maybeSingle();
+
+  if (existingSlugProfile) {
+    const ownerAccount = existingSlugProfile.accounts as { email?: string } | { email?: string }[] | null;
+    const ownerEmail = Array.isArray(ownerAccount)
+      ? ownerAccount[0]?.email?.trim().toLowerCase()
+      : ownerAccount?.email?.trim().toLowerCase();
+    if (!ownerEmail || ownerEmail !== cleanEmail) {
+      return NextResponse.json(
+        { error: 'That PULSE link is already taken. Please choose a different link.' },
+        { status: 409 }
+      );
+    }
+  }
+
   const { data: requestData, error: requestError } = await supabaseAdmin.rpc('create_activation_request', {
     p_card_code: cleanCode,
     p_activation_secret_hash: hashActivationSecret(cleanSecret),
@@ -65,10 +86,11 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Could not generate verification email. Please try again.' }, { status: 503 });
   }
 
-  // Construct dedicated PULSE verification URL
+  // Construct dedicated PULSE verification URL — prefer canonical site origin when configured.
+  const configuredOrigin = process.env.NEXT_PUBLIC_SITE_URL?.trim().replace(/\/+$/, '');
   const host = request.headers.get('host') || 'localhost:3000';
   const proto = request.headers.get('x-forwarded-proto') || (process.env.NODE_ENV === 'production' ? 'https' : 'http');
-  const origin = `${proto}://${host}`;
+  const origin = configuredOrigin || `${proto}://${host}`;
   const verificationUrl = `${origin}/activate/verify?token=${encodeURIComponent(tokenResult.token)}`;
 
   // Send activation verification email through provider abstraction

@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 
 interface EmployeeCard {
   id: string;
@@ -12,6 +13,7 @@ interface EmployeeCard {
 }
 
 export default function EnterpriseDashboardClient({ organizationName }: { organizationName: string }) {
+  const router = useRouter();
   const [cards, setCards] = useState<EmployeeCard[]>([]);
   const [loading, setLoading] = useState(true);
   const [newCardCode, setNewCardCode] = useState('');
@@ -66,6 +68,12 @@ export default function EnterpriseDashboardClient({ organizationName }: { organi
     }
   };
 
+  const handleLogout = async () => {
+    await fetch('/api/enterprise/logout', { method: 'POST' });
+    router.replace('/enterprise/login');
+    router.refresh();
+  };
+
   if (loading) return (
     <div className="min-h-screen bg-black flex items-center justify-center text-neutral-500 text-xs font-mono">
       Loading fleet telemetry...
@@ -84,7 +92,7 @@ export default function EnterpriseDashboardClient({ organizationName }: { organi
             <h1 className="text-2xl font-bold tracking-tight mt-1">{organizationName} — Fleet Command</h1>
             <p className="text-xs text-neutral-400">Manage corporate hardware badges, employee allocations, and security locks.</p>
           </div>
-          <div className="flex gap-3">
+          <div className="flex items-center gap-3">
             <div className="bg-neutral-950 border border-neutral-800 px-4 py-2 rounded-xl text-center">
               <p className="text-[10px] text-neutral-400 uppercase tracking-wider font-bold">Active</p>
               <p className="text-lg font-black text-emerald-400">{activeCount}</p>
@@ -93,6 +101,13 @@ export default function EnterpriseDashboardClient({ organizationName }: { organi
               <p className="text-[10px] text-neutral-400 uppercase tracking-wider font-bold">Locked</p>
               <p className="text-lg font-black text-red-400">{lockedCount}</p>
             </div>
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="px-3.5 py-2 rounded-xl border border-neutral-800 text-xs text-neutral-400 hover:text-white hover:border-neutral-600 transition-colors"
+            >
+              Sign out
+            </button>
           </div>
         </div>
 

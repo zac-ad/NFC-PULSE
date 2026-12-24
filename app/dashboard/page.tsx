@@ -43,16 +43,16 @@ interface ProfileData {
   profile_type: 'PROFESSIONAL' | 'PERSONAL';
 }
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
+function Field({ label, htmlFor, children }: { label: string; htmlFor?: string; children: React.ReactNode }) {
   return (
     <div className="space-y-1.5">
-      <label className="block text-[10px] font-mono text-white/25 tracking-widest uppercase">{label}</label>
+      <label htmlFor={htmlFor} className="block text-[10px] font-mono text-white/45 tracking-widest uppercase">{label}</label>
       {children}
     </div>
   );
 }
 
-const inputCls = "w-full bg-[#1a1a1a] border border-white/[0.08] rounded-xl px-4 py-3 text-[14px] text-white placeholder:text-white/20 focus:outline-none focus:border-white/20";
+const inputCls = "w-full bg-[#1a1a1a] border border-white/[0.08] rounded-xl px-4 py-3 text-[14px] text-white placeholder:text-white/30 focus:outline-none focus:border-white/25";
 
 // ── Helper: get session token for API calls ───────────────────
 async function getToken(): Promise<string | null> {
@@ -254,8 +254,31 @@ function DashboardContent() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const hasUnsavedProfileChanges = () => {
+    const saved = profiles.find(p => p.id === currentProfileId);
+    if (!saved) {
+      return Boolean(fullName.trim() || slug.trim() || title.trim() || company.trim() || bio.trim() || phone.trim());
+    }
+    return (
+      fullName !== (saved.full_name || '') ||
+      title !== (saved.title || '') ||
+      company !== (saved.company || '') ||
+      bio !== (saved.bio || '') ||
+      phone !== (saved.phone || '') ||
+      email !== (saved.email || '') ||
+      slug !== (saved.slug || '')
+    );
+  };
+
   const handleTabSwitch = async (type: 'PROFESSIONAL' | 'PERSONAL') => {
     if (type === activeTab || switchingProfile) return;
+
+    if (hasUnsavedProfileChanges()) {
+      const proceed = typeof window !== 'undefined'
+        ? window.confirm('You have unsaved profile changes. Switch tabs and discard them?')
+        : true;
+      if (!proceed) return;
+    }
 
     const existing = profiles.find(p => p.profile_type === type);
     if (existing) {
@@ -357,10 +380,25 @@ function DashboardContent() {
       if (!res.ok) throw new Error(result.error || `Upload failed (HTTP ${res.status}). Please try again.`);
       if (!result.publicUrl) throw new Error('The upload finished, but PULSE could not create an image link. Please try again.');
 
-      if (type === 'avatar') setAvatarUrl(result.publicUrl);
-      if (type === 'banner') setBannerUrl(result.publicUrl);
-      if (type === 'qr') setQrImageUrl(result.publicUrl);
-      setMessage({ type: 'success', text: 'File uploaded.' });
+      if (type === 'avatar' || type === 'banner') {
+        const fieldKey = type === 'avatar' ? 'avatar_url' : 'banner_url';
+        const saveRes = await apiCall('/api/profile', 'PATCH', {
+          profileId: currentProfileId,
+          [fieldKey]: result.publicUrl,
+        });
+        if (saveRes.error) {
+          throw new Error(`Uploaded image could not be saved: ${saveRes.error}`);
+        }
+        if (type === 'avatar') setAvatarUrl(result.publicUrl);
+        if (type === 'banner') setBannerUrl(result.publicUrl);
+        setProfiles(prev => prev.map(p =>
+          p.id === currentProfileId ? { ...p, [fieldKey]: result.publicUrl } : p
+        ));
+        setMessage({ type: 'success', text: `${type === 'avatar' ? 'Avatar' : 'Banner'} updated and saved.` });
+      } else {
+        setQrImageUrl(result.publicUrl);
+        setMessage({ type: 'success', text: 'QR image uploaded. Enter a title and click Add QR to save it.' });
+      }
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Upload failed. Please try again.';
       setMessage({ type: 'error', text: msg });
@@ -492,7 +530,12 @@ function DashboardContent() {
       linkId: id,
       profileId: currentProfileId,
     });
-    if (!result.error) setItems(prev => prev.filter(l => l.id !== id));
+    if (result.error) {
+      setMessage({ type: 'error', text: `Failed to remove item: ${result.error}` });
+      return;
+    }
+    setItems(prev => prev.filter(l => l.id !== id));
+    setMessage({ type: 'success', text: 'Item removed.' });
   };
 
   const socialLinks = items.filter(i => i.type !== 'qr');
@@ -687,28 +730,28 @@ function DashboardContent() {
               </div>
 
               {currentProfileId && (
-                <div className="grid grid-cols-2 gap-4 pb-4 border-b border-white/[0.06]">
-                  <Field label="Avatar">
-                    <input type="file" accept="image/jpeg,image/png,image/webp,image/gif"
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pb-4 border-b border-white/[0.06]">
+                  <Field label="Avatar" htmlFor="dashboard-avatar">
+                    <input id="dashboard-avatar" type="file" accept="image/jpeg,image/png,image/webp,image/gif"
                       disabled={uploadingAvatar}
                       onChange={e => {
                         const file = e.currentTarget.files?.[0];
                         e.currentTarget.value = '';
                         if (file) void handleFileUpload(file, 'avatar');
                       }}
-                      className="block w-full text-[12px] text-white/35 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-[11px] file:font-medium file:bg-white/10 file:text-white/70 cursor-pointer"
+                      className="block w-full text-[12px] text-white/45 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-[11px] file:font-medium file:bg-white/10 file:text-white/80 cursor-pointer"
                     />
                     {avatarUrl && <img src={avatarUrl} alt="Avatar" className="w-8 h-8 rounded-full object-cover border border-white/10 mt-1" />}
                   </Field>
-                  <Field label="Banner">
-                    <input type="file" accept="image/jpeg,image/png,image/webp,image/gif"
+                  <Field label="Banner" htmlFor="dashboard-banner">
+                    <input id="dashboard-banner" type="file" accept="image/jpeg,image/png,image/webp,image/gif"
                       disabled={uploadingBanner}
                       onChange={e => {
                         const file = e.currentTarget.files?.[0];
                         e.currentTarget.value = '';
                         if (file) void handleFileUpload(file, 'banner');
                       }}
-                      className="block w-full text-[12px] text-white/35 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-[11px] file:font-medium file:bg-white/10 file:text-white/70 cursor-pointer"
+                      className="block w-full text-[12px] text-white/45 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-[11px] file:font-medium file:bg-white/10 file:text-white/80 cursor-pointer"
                     />
                     {bannerUrl && <img src={bannerUrl} alt="Banner" className="w-14 h-8 rounded-lg object-cover border border-white/10 mt-1" />}
                   </Field>
@@ -716,28 +759,28 @@ function DashboardContent() {
               )}
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <Field label="Display name">
-                  <input value={fullName} onChange={e => setFullName(e.target.value)} required className={inputCls} />
+                <Field label="Display name" htmlFor="dashboard-full-name">
+                  <input id="dashboard-full-name" value={fullName} onChange={e => setFullName(e.target.value)} required className={inputCls} />
                 </Field>
-                <Field label={`URL slug (/p/${slug || '...'})`}>
-                  <input value={slug} onChange={e => setSlug(e.target.value)} required placeholder="your-name" className={inputCls} />
+                <Field label={`URL slug (/p/${slug || '...'})`} htmlFor="dashboard-slug">
+                  <input id="dashboard-slug" value={slug} onChange={e => setSlug(e.target.value)} required placeholder="your-name" className={inputCls} />
                 </Field>
-                <Field label={activeTab === 'PROFESSIONAL' ? 'Job title' : 'Persona'}>
-                  <input value={title} onChange={e => setTitle(e.target.value)} className={inputCls} />
+                <Field label={activeTab === 'PROFESSIONAL' ? 'Job title' : 'Persona'} htmlFor="dashboard-title">
+                  <input id="dashboard-title" value={title} onChange={e => setTitle(e.target.value)} className={inputCls} />
                 </Field>
-                <Field label={activeTab === 'PROFESSIONAL' ? 'Company' : 'Affiliation'}>
-                  <input value={company} onChange={e => setCompany(e.target.value)} className={inputCls} />
+                <Field label={activeTab === 'PROFESSIONAL' ? 'Company' : 'Affiliation'} htmlFor="dashboard-company">
+                  <input id="dashboard-company" value={company} onChange={e => setCompany(e.target.value)} className={inputCls} />
                 </Field>
-                <Field label="Phone">
-                  <input value={phone} onChange={e => setPhone(e.target.value)} className={inputCls} />
+                <Field label="Phone" htmlFor="dashboard-phone">
+                  <input id="dashboard-phone" value={phone} onChange={e => setPhone(e.target.value)} className={inputCls} />
                 </Field>
-                <Field label="Email">
-                  <input type="email" value={email} onChange={e => setEmail(e.target.value)} className={inputCls} />
+                <Field label="Email" htmlFor="dashboard-email">
+                  <input id="dashboard-email" type="email" value={email} onChange={e => setEmail(e.target.value)} className={inputCls} />
                 </Field>
               </div>
 
-              <Field label="Bio">
-                <textarea value={bio} rows={3} onChange={e => setBio(e.target.value)} className={inputCls} />
+              <Field label="Bio" htmlFor="dashboard-bio">
+                <textarea id="dashboard-bio" value={bio} rows={3} onChange={e => setBio(e.target.value)} className={inputCls} />
               </Field>
 
               <button type="submit" disabled={saving}
@@ -749,23 +792,25 @@ function DashboardContent() {
             {/* Social links */}
             {currentProfileId && (
             <div className="bg-[#141414] border border-white/[0.06] rounded-2xl p-5 space-y-4">
-              <div><h2 className="font-serif text-lg text-white">Social links</h2><p className="text-[12px] text-white/30 mt-1">Choose whether each link is visible to anyone or only after a PULSE tap.</p></div>
+              <div><h2 className="font-serif text-lg text-white">Social links</h2><p className="text-[12px] text-white/45 mt-1">Choose whether each link is visible to anyone or only after a PULSE tap.</p></div>
               <form onSubmit={handleAddLink} className="flex flex-col sm:flex-row gap-3">
                 <input
                   placeholder="Title (e.g. LinkedIn)"
+                  aria-label="Link title"
                   value={linkTitle} onChange={e => setLinkTitle(e.target.value)}
-                  className="flex-1 bg-[#1a1a1a] border border-white/[0.08] rounded-xl px-4 py-2.5 text-[13px] text-white placeholder:text-white/20 focus:outline-none focus:border-white/20"
+                  className="flex-1 bg-[#1a1a1a] border border-white/[0.08] rounded-xl px-4 py-2.5 text-[13px] text-white placeholder:text-white/30 focus:outline-none focus:border-white/25"
                 />
                 <input
                   placeholder="URL"
+                  aria-label="Link URL"
                   value={linkUrl} onChange={e => setLinkUrl(e.target.value)}
-                  className="flex-1 bg-[#1a1a1a] border border-white/[0.08] rounded-xl px-4 py-2.5 text-[13px] text-white placeholder:text-white/20 focus:outline-none focus:border-white/20"
+                  className="flex-1 bg-[#1a1a1a] border border-white/[0.08] rounded-xl px-4 py-2.5 text-[13px] text-white placeholder:text-white/30 focus:outline-none focus:border-white/25"
                 />
                 <select
                   value={linkVisibility}
                   onChange={e => setLinkVisibility(e.target.value as 'public' | 'tap')}
                   aria-label="Link visibility"
-                  className="bg-[#1a1a1a] border border-white/[0.08] rounded-xl px-3 py-2.5 text-[12px] text-white focus:outline-none focus:border-white/20"
+                  className="bg-[#1a1a1a] border border-white/[0.08] rounded-xl px-3 py-2.5 text-[12px] text-white focus:outline-none focus:border-white/25"
                 >
                   <option value="public">Public</option>
                   <option value="tap">Tap only</option>
@@ -778,30 +823,30 @@ function DashboardContent() {
 
               <div className="space-y-2">
                 {socialLinks.length > 0 ? socialLinks.map(item => (
-                  <div key={item.id} className="flex items-center justify-between bg-[#1a1a1a] border border-white/[0.06] rounded-xl px-4 py-3">
-                    <div>
-                      <p className="text-[13px] text-white">{item.title}</p>
-                      <p className="text-[11px] text-white/30 truncate max-w-xs">{item.url}</p>
+                  <div key={item.id} className="flex items-center justify-between gap-3 bg-[#1a1a1a] border border-white/[0.06] rounded-xl px-4 py-3">
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[13px] text-white truncate">{item.title}</p>
+                      <p className="text-[11px] text-white/40 truncate">{item.url}</p>
                     </div>
-                    <div className="flex items-center gap-3 pl-4">
+                    <div className="flex items-center gap-3 shrink-0">
                       <select
                         value={item.visibility || 'public'}
                         onChange={e => handleToggleLinkVisibility(item.id, e.target.value as 'public' | 'tap')}
                         aria-label={`${item.title} visibility`}
-                        className="bg-[#222] border border-white/[0.08] rounded-lg px-2 py-1.5 text-[11px] text-white/70 focus:outline-none"
+                        className="bg-[#222] border border-white/[0.08] rounded-lg px-2 py-1.5 text-[11px] text-white/80 focus:outline-none"
                       >
                         <option value="public">Public</option>
                         <option value="tap">Tap only</option>
                       </select>
-                      <button onClick={() => handleDeleteItem(item.id)}
+                      <button type="button" onClick={() => handleDeleteItem(item.id)}
                         aria-label={`Remove link: ${item.title}`}
-                        className="text-[12px] text-white/25 hover:text-red-400 transition-colors">
+                        className="text-[12px] text-white/45 hover:text-red-400 transition-colors">
                         Remove
                       </button>
                     </div>
                   </div>
                 )) : (
-                  <p className="text-[12px] text-white/20 text-center py-3">No links yet.</p>
+                  <p className="text-[12px] text-white/35 text-center py-3">No links yet.</p>
                 )}
               </div>
             </div>
@@ -810,32 +855,42 @@ function DashboardContent() {
             {/* Payment QRs */}
             {currentProfileId && (
             <div className="bg-[#141414] border border-white/[0.06] rounded-2xl p-5 space-y-4">
-              <h2 className="font-serif text-lg text-white">Payment QR codes</h2>
+              <div>
+                <h2 className="font-serif text-lg text-white">Payment QR codes</h2>
+                <p className="text-[12px] text-white/45 mt-1">Uploaded QR images stay private and appear only after a physical PULSE tap.</p>
+              </div>
               <form onSubmit={handleAddQr} className="space-y-3">
                 <div className="flex flex-col sm:flex-row gap-3">
                   <input
                     placeholder="Title (e.g. GCash)"
+                    aria-label="QR code title"
                     value={qrTitle} onChange={e => setQrTitle(e.target.value)}
-                    className="flex-1 bg-[#1a1a1a] border border-white/[0.08] rounded-xl px-4 py-2.5 text-[13px] text-white placeholder:text-white/20 focus:outline-none focus:border-white/20"
+                    className="flex-1 bg-[#1a1a1a] border border-white/[0.08] rounded-xl px-4 py-2.5 text-[13px] text-white placeholder:text-white/30 focus:outline-none focus:border-white/25"
                   />
                   <input type="file" accept="image/jpeg,image/png,image/webp,image/gif"
+                    aria-label="Upload QR code image"
                     disabled={uploadingQr}
                     onChange={e => {
                       const file = e.currentTarget.files?.[0];
                       e.currentTarget.value = '';
                       if (file) void handleFileUpload(file, 'qr');
                     }}
-                    className="flex-1 text-[12px] text-white/35 file:mr-2 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-[11px] file:font-medium file:bg-white/10 file:text-white/70 cursor-pointer"
+                    className="flex-1 text-[12px] text-white/45 file:mr-2 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-[11px] file:font-medium file:bg-white/10 file:text-white/80 cursor-pointer"
                   />
                 </div>
-                <div className="flex gap-3">
-                  <input
-                    placeholder="Or paste QR image URL directly"
-                    value={qrImageUrl} onChange={e => setQrImageUrl(e.target.value)}
-                    className="flex-1 bg-[#1a1a1a] border border-white/[0.08] rounded-xl px-4 py-2.5 text-[13px] text-white placeholder:text-white/20 focus:outline-none focus:border-white/20"
-                  />
-                  <button type="submit" disabled={!qrTitle || !qrImageUrl}
-                    className="px-5 py-2.5 rounded-xl bg-white text-black text-[13px] font-medium hover:bg-[#f2f0eb] transition-colors disabled:opacity-40 whitespace-nowrap">
+                <div className="flex items-center justify-between gap-3">
+                  {qrImageUrl ? (
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <img src={qrImageUrl} alt="Uploaded QR preview" className="w-10 h-10 rounded-lg object-cover bg-white border border-white/15 shrink-0" />
+                      <span className="text-[12px] text-emerald-300 truncate">QR ready to save</span>
+                    </div>
+                  ) : (
+                    <p className="text-[12px] text-white/35">
+                      {uploadingQr ? 'Uploading QR image…' : 'Upload a JPG, PNG, WebP, or GIF image (max 5 MB).'}
+                    </p>
+                  )}
+                  <button type="submit" disabled={!qrTitle || !qrImageUrl || uploadingQr}
+                    className="px-5 py-2.5 rounded-xl bg-white text-black text-[13px] font-medium hover:bg-[#f2f0eb] transition-colors disabled:opacity-40 whitespace-nowrap shrink-0">
                     Add QR
                   </button>
                 </div>
@@ -844,18 +899,18 @@ function DashboardContent() {
               <div className="space-y-2">
                 {qrCodes.length > 0 ? qrCodes.map(item => (
                   <div key={item.id} className="flex items-center justify-between bg-[#1a1a1a] border border-white/[0.06] rounded-xl px-4 py-3">
-                    <div className="flex items-center gap-3">
-                      <img src={item.url} alt={item.title} className="w-9 h-9 rounded-lg object-cover bg-white border border-white/10" />
-                      <p className="text-[13px] text-white">{item.title}</p>
+                    <div className="flex items-center gap-3 min-w-0">
+                      <img src={item.url} alt={item.title} className="w-9 h-9 rounded-lg object-cover bg-white border border-white/10 shrink-0" />
+                      <p className="text-[13px] text-white truncate">{item.title}</p>
                     </div>
-                    <button onClick={() => handleDeleteItem(item.id)}
+                    <button type="button" onClick={() => handleDeleteItem(item.id)}
                       aria-label={`Remove QR code: ${item.title}`}
-                      className="text-[12px] text-white/25 hover:text-red-400 transition-colors pl-4">
+                      className="text-[12px] text-white/45 hover:text-red-400 transition-colors pl-4 shrink-0">
                       Remove
                     </button>
                   </div>
                 )) : (
-                  <p className="text-[12px] text-white/20 text-center py-3">No QR codes yet.</p>
+                  <p className="text-[12px] text-white/35 text-center py-3">No QR codes yet.</p>
                 )}
               </div>
             </div>

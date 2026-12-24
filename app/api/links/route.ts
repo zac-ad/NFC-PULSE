@@ -131,7 +131,16 @@ export async function POST(request: Request) {
     console.error('[api/links POST] insert failed:', error.message);
     return NextResponse.json({ error: 'Could not save link.' }, { status: 500 });
   }
-  return NextResponse.json({ link: data });
+
+  let responseLink = data;
+  if (data && data.type === 'qr') {
+    try {
+      responseLink = { ...data, url: await signedProfileMediaUrl(data.url, 3600) };
+    } catch (signErr) {
+      console.error('[api/links POST] QR signing failed:', signErr instanceof Error ? signErr.message : signErr);
+    }
+  }
+  return NextResponse.json({ link: responseLink });
 }
 
 

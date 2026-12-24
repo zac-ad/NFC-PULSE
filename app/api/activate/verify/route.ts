@@ -35,45 +35,68 @@ export async function POST(request: Request) {
   let resolvedUserId: string | null = null;
 
   // Identity resolution after proof:
-  // Check if Auth identity exists for this exact normalized email.
+  // Prefer O(1) lookup via accounts.auth_user_id before falling back to paginated Auth scan.
   try {
-    const { data: userData, error: listError } = await supabaseAdmin.auth.admin.listUsers({
-      page: 1,
-      perPage: 1000,
-    });
+    let existingUser: { id: string; email?: string; email_confirmed_at?: string | null } | null = null;
 
-    if (listError) {
-      console.error('Failed to query auth users during activation verification:', listError.message);
+    const { data: accountRow } = await supabaseAdmin
+      .from('accounts')
+      .select('auth_user_id')
+      .eq('email', email)
+      .maybeSingle();
+
+    if (accountRow?.auth_user_id) {
+      const { data: byIdData } = await supabaseAdmin.auth.admin.getUserById(accountRow.auth_user_id);
+      if (byIdData?.user && byIdData.user.email?.toLowerCase().trim() === email) {
+        existingUser = byIdData.user;
+      }
+    }
+
+    if (!existingUser) {
+      const perPage = 200;
+      for (let page = 1; page <= 50; page += 1) {
+        const { data: userData, error: listError } = await supabaseAdmin.auth.admin.listUsers({
+          page,
+          perPage,
+        });
+        if (listError) {
+          console.error('Failed to query auth users during activation verification:', listError.message);
+          break;
+        }
+        const batch = userData?.users || [];
+        const match = batch.find(u => u.email?.toLowerCase().trim() === email);
+        if (match) {
+          existingUser = match;
+          break;
+        }
+        if (batch.length < perPage) break;
+      }
+    }
+
+    if (!existingUser) {
+      // No Auth user exists: create one confirmed as a direct result of token proof
+      const { data: created, error: createError } = await supabaseAdmin.auth.admin.createUser({
+        email,
+        email_confirm: true,
+      });
+      if (createError) {
+        console.error('Failed to create confirmed auth user after email verification:', createError.message);
+      } else {
+        resolvedUserId = created.user?.id ?? null;
+      }
     } else {
-      const existingUser = userData?.users?.find(
-        u => u.email?.toLowerCase().trim() === email
-      );
-
-      if (!existingUser) {
-        // No Auth user exists: create one confirmed as a direct result of token proof
-        const { data: created, error: createError } = await supabaseAdmin.auth.admin.createUser({
-          email,
+      resolvedUserId = existingUser.id;
+      if (!existingUser.email_confirmed_at) {
+        // Existing user is unconfirmed: confirm email only
+        const { error: updateError } = await supabaseAdmin.auth.admin.updateUserById(existingUser.id, {
           email_confirm: true,
         });
-        if (createError) {
-          console.error('Failed to create confirmed auth user after email verification:', createError.message);
-        } else {
-          resolvedUserId = created.user?.id ?? null;
-        }
-      } else {
-        resolvedUserId = existingUser.id;
-        if (!existingUser.email_confirmed_at) {
-          // Existing user is unconfirmed: confirm email only
-          const { error: updateError } = await supabaseAdmin.auth.admin.updateUserById(existingUser.id, {
-            email_confirm: true,
-          });
-          if (updateError) {
-            console.error('Failed to confirm existing auth user after email verification:', updateError.message);
-          }
+        if (updateError) {
+          console.error('Failed to confirm existing auth user after email verification:', updateError.message);
         }
       }
-      // If user exists and is already confirmed, leave credentials/metadata untouched.
     }
+    // If user exists and is already confirmed, leave credentials/metadata untouched.
   } catch (identityErr) {
     console.error('Identity resolution error:', identityErr instanceof Error ? identityErr.message : identityErr);
   }

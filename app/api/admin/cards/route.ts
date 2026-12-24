@@ -89,6 +89,13 @@ export async function PATCH(request: Request) {
     if (card.status === 'UNCLAIMED') {
       return NextResponse.json({ error: 'Cannot disable an unclaimed card.' }, { status: 409 });
     }
+    const { error: sessionsError } = await supabaseAdmin
+      .from('viewer_sessions')
+      .delete()
+      .eq('card_id', card_id);
+    if (sessionsError) {
+      console.error('[admin/cards PATCH disable] session cleanup:', sessionsError.message);
+    }
     const { error } = await supabaseAdmin
       .from('hardware_cards').update({ status: 'DEACTIVATED' }).eq('id', card_id);
     if (error) return NextResponse.json({ error: 'Could not disable card.' }, { status: 500 });

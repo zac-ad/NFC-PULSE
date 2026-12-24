@@ -67,19 +67,25 @@ export default function FeaturesPage() {
   useFadeIn(grid);
   useFadeIn(close);
 
+  useEffect(() => {
+    document.title = 'PULSE | Features';
+  }, []);
+
   return (
     <main className="min-h-screen bg-[#0a0a0a] text-[#f2f0eb] overflow-x-hidden">
-      <nav className="fixed top-0 left-0 right-0 z-50 bg-[#0a0a0a]/80 backdrop-blur-md border-b border-white/[0.04]">
-        <div className="max-w-6xl mx-auto px-6 py-5 flex items-center justify-between">
-          <Link href="/" className="flex items-center gap-2 font-serif text-base text-white/80 hover:text-white transition-colors">
-            <span aria-hidden="true">〰</span>
+      <nav className="fixed top-0 left-0 right-0 z-50 bg-[#0a0a0a]/85 backdrop-blur-md border-b border-white/[0.06]">
+        <div className="max-w-6xl mx-auto px-5 sm:px-6 py-4 sm:py-5 flex items-center justify-between gap-4">
+          <Link href="/" className="shrink-0 flex items-center gap-2 font-serif text-base text-white/85 hover:text-white transition-colors">
+            <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true">
+              <path d="M2 12h4l2-6 4 12 3-8 2 2h5" />
+            </svg>
             PULSE
           </Link>
-          <div className="flex items-center gap-6">
-            <Link href="/features" className="text-[13px] text-white/80">Features</Link>
-            <Link href="/updates" className="text-[13px] text-white/40 hover:text-white/80 transition-colors">Updates</Link>
-            <Link href="/portal" className="text-[13px] text-white/40 hover:text-white/80 transition-colors">Log in</Link>
-            <Link href="/onboarding" className="text-[13px] text-white/80 hover:text-white transition-colors border-b border-white/20 hover:border-white/50 pb-px">
+          <div className="flex items-center gap-4 sm:gap-6">
+            <Link href="/features" className="whitespace-nowrap text-[13px] text-white py-1">Features</Link>
+            <Link href="/updates" className="whitespace-nowrap text-[13px] text-white/55 hover:text-white transition-colors py-1">Updates</Link>
+            <Link href="/portal" className="whitespace-nowrap text-[13px] text-white/55 hover:text-white transition-colors py-1">Log in</Link>
+            <Link href="/onboarding" className="hidden sm:inline whitespace-nowrap text-[13px] text-white/85 hover:text-white transition-colors border-b border-white/25 hover:border-white/60 pb-px">
               Get your card
             </Link>
           </div>
@@ -172,21 +178,24 @@ export default function FeaturesPage() {
           <p className="mt-7 text-[16px] text-white/35 max-w-md mx-auto leading-relaxed">
             Carry the card. Control the profile. Share the parts of yourself that belong in the conversation.
           </p>
-          <Link href="/onboarding" className="inline-flex mt-10 px-8 py-3.5 rounded-full bg-white text-black text-[14px] font-medium hover:bg-[#f2f0eb] transition-colors">
+          <Link href="/onboarding" className="inline-flex mt-10 px-8 py-3.5 rounded-full bg-[#7c6ef8] text-white text-[14px] font-medium shadow-[0_0_42px_rgba(124,110,248,0.2)] hover:opacity-95 transition-opacity">
             Get your PULSE
           </Link>
         </div>
       </section>
 
       <footer className="border-t border-white/[0.05] px-6 py-10">
-        <div className="max-w-6xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4 text-[11px] text-white/20 font-mono">
+        <div className="max-w-6xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4 text-[11px] text-white/40 font-mono">
           <span>PULSE · {new Date().getFullYear()}</span>
-          <div className="flex gap-6 flex-wrap justify-center">
-            <Link href="/features" className="hover:text-white/50 transition-colors">Features</Link>
-            <Link href="/updates" className="hover:text-white/50 transition-colors">Updates</Link>
-            <Link href="/portal" className="hover:text-white/50 transition-colors">Log in</Link>
-            <Link href="/privacy" className="hover:text-white/50 transition-colors">Privacy</Link>
-            <Link href="/terms" className="hover:text-white/50 transition-colors">Terms</Link>
+          <div className="flex gap-x-5 gap-y-1 flex-wrap justify-center">
+            <Link href="/features" className="py-1.5 text-white/75">Features</Link>
+            <Link href="/updates" className="py-1.5 hover:text-white/80 transition-colors">Updates</Link>
+            <Link href="/portal" className="py-1.5 hover:text-white/80 transition-colors">Log in</Link>
+            <Link href="/support" className="py-1.5 hover:text-white/80 transition-colors">Support</Link>
+            <Link href="/privacy" className="py-1.5 hover:text-white/80 transition-colors">Privacy</Link>
+            <Link href="/terms" className="py-1.5 hover:text-white/80 transition-colors">Terms</Link>
+            <Link href="/cookies" className="py-1.5 hover:text-white/80 transition-colors">Cookies</Link>
+            <Link href="/refund" className="py-1.5 hover:text-white/80 transition-colors">Refunds</Link>
           </div>
           <span>Business cards were made for paper.</span>
         </div>
