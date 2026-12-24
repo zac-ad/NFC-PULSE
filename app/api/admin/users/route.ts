@@ -24,7 +24,7 @@ export async function DELETE(request: Request) {
 
   const { data: account, error: accountError } = await supabaseAdmin
     .from('accounts')
-    .select('id, email')
+    .select('id, email, auth_user_id')
     .eq('id', account_id)
     .maybeSingle();
 
@@ -106,6 +106,8 @@ export async function DELETE(request: Request) {
     for (const c of cards || []) cardsById.set(c.id, c);
   }
 
+  const releasedCards: { card_code: string; activationSecret: string }[] = [];
+
   for (const card of cardsById.values()) {
     const activationSecret = generateActivationSecret();
 
@@ -139,6 +141,8 @@ export async function DELETE(request: Request) {
       console.error('[admin/users DELETE] card release:', releaseError.message);
       return NextResponse.json({ error: 'Could not release assigned card.' }, { status: 500 });
     }
+
+    releasedCards.push({ card_code: card.card_code, activationSecret });
   }
 
   const { error: accountDeleteError } = await supabaseAdmin
@@ -151,27 +155,38 @@ export async function DELETE(request: Request) {
     return NextResponse.json({ error: 'Could not delete account.' }, { status: 500 });
   }
 
-  // public.accounts intentionally does not reference auth.users, so deleting
-  // the app account alone would leave the login identity behind. Find the
-  // matching Auth user server-side and remove it as part of the same admin
-  // lifecycle. If no Auth user exists (legacy/test data), public cleanup still
-  // succeeds.
-  const { data: authUsers, error: authLookupError } = await supabaseAdmin.auth.admin.listUsers({
-    page: 1,
-    perPage: 1000,
-  });
+  // Delete the linked Supabase Auth identity directly via auth_user_id when available,
+  // falling back to a paginated Auth scan only for legacy rows without auth_user_id.
+  let authUserIdToDelete: string | null = account.auth_user_id || null;
 
-  if (authLookupError) {
-    console.error('[admin/users DELETE] auth lookup:', authLookupError.message);
-    return NextResponse.json(
-      { error: 'Account data was removed, but the login identity could not be cleaned up. Please remove the Auth user manually.' },
-      { status: 500 }
-    );
+  if (!authUserIdToDelete) {
+    const normalizedEmail = account.email.trim().toLowerCase();
+    const perPage = 200;
+    for (let page = 1; page <= 50; page += 1) {
+      const { data: authUsers, error: authLookupError } = await supabaseAdmin.auth.admin.listUsers({
+        page,
+        perPage,
+      });
+
+      if (authLookupError) {
+        console.error('[admin/users DELETE] auth lookup:', authLookupError.message);
+        return NextResponse.json(
+          { error: 'Account data was removed, but the login identity could not be cleaned up. Please remove the Auth user manually.' },
+          { status: 500 }
+        );
+      }
+
+      const batch = authUsers.users || [];
+      const match = batch.find(user => user.email?.trim().toLowerCase() === normalizedEmail);
+      if (match) {
+        authUserIdToDelete = match.id;
+        break;
+      }
+      if (batch.length < perPage) break;
+    }
   }
 
-  const authUser = authUsers.users.find(
-    user => user.email?.trim().toLowerCase() === account.email.trim().toLowerCase()
-  );
+  const authUser = authUserIdToDelete ? { id: authUserIdToDelete } : null;
 
   if (authUser) {
     const { error: authDeleteError } = await supabaseAdmin.auth.admin.deleteUser(authUser.id);
@@ -191,5 +206,5 @@ export async function DELETE(request: Request) {
     detail: `Account ${account_id} (${account.email}) deleted by admin session ${check.session.id}. Assigned cards released and login identity removed.`,
   });
 
-  return NextResponse.json({ success: true });
+  return NextResponse.json({ success: true, releasedCards });
 }

@@ -476,25 +476,33 @@ function ActivateContent() {
   return (
     <main className="min-h-screen bg-[#0a0a0a] text-[#f2f0eb] font-sans flex flex-col">
 
-      <header className="px-6 pt-8">
+      <header className="px-6 pt-6">
         <button
-          onClick={() => { setStep(1); setProfileType(null); }}
-          className="inline-flex items-center gap-1.5 text-[#f2f0eb]/30 hover:text-[#f2f0eb]/70 transition-colors"
+          type="button"
+          onClick={() => {
+            setStep(1);
+            setProfileType(null);
+            const params = new URLSearchParams(searchParams.toString());
+            params.delete('type');
+            const qs = params.toString();
+            router.replace(qs ? `/activate?${qs}` : '/activate');
+          }}
+          className="inline-flex items-center gap-1.5 text-[#f2f0eb]/50 hover:text-[#f2f0eb]/85 transition-colors py-1"
         >
           <span className="text-[12px] font-mono tracking-wider">← Back</span>
         </button>
       </header>
 
-      <div className="flex-1 flex flex-col items-center justify-center px-6 py-12">
-        <div className="w-full max-w-sm space-y-8">
+      <div className="flex-1 flex flex-col items-center justify-center px-6 py-8">
+        <div className="w-full max-w-sm space-y-6">
 
           {/* Header */}
-          <div className="space-y-2">
-            <p className="font-mono text-[10px] text-[#f2f0eb]/25 tracking-widest uppercase">
+          <div className="space-y-1.5">
+            <p className="font-mono text-[10px] text-[#f2f0eb]/45 tracking-widest uppercase">
               {profileType} · Step 2 of 2
             </p>
             <h1 className="font-serif text-3xl text-[#f2f0eb]">Set up your profile.</h1>
-            <p className="text-[14px] text-[#f2f0eb]/40 leading-relaxed">
+            <p className="text-[14px] text-[#f2f0eb]/55 leading-relaxed">
               This becomes your live profile when someone taps your card.
             </p>
           </div>
@@ -506,18 +514,18 @@ function ActivateContent() {
             </div>
           )}
 
-          <form onSubmit={handleActivate} autoComplete="off" className="space-y-5">
+          <form onSubmit={handleActivate} autoComplete="off" className="space-y-4">
 
             {/* Card code — locked if from URL, editable if typed manually */}
             <div className="space-y-1.5">
-              <label htmlFor="card-code" className="block font-mono text-[10px] text-[#f2f0eb]/25 tracking-widest uppercase">
+              <label htmlFor="card-code" className="block font-mono text-[10px] text-[#f2f0eb]/45 tracking-widest uppercase">
                 Card code
               </label>
               {codeFromUrl ? (
                 // Pre-filled from URL: show as read-only so user can't accidentally change it
-                <div className="w-full bg-[#141414] border border-white/[0.06] rounded-xl px-4 py-3 text-[14px] text-[#f2f0eb]/50 font-mono flex items-center justify-between">
-                  <span>{cardCode}</span>
-                  <span className="font-mono text-[10px] text-[#f2f0eb]/20 tracking-widest">LOCKED</span>
+                <div className="w-full bg-[#141414] border border-white/[0.08] rounded-xl px-4 py-3 text-[13px] text-[#f2f0eb]/70 font-mono flex items-center justify-between gap-2">
+                  <span className="truncate">{cardCode}</span>
+                  <span className="shrink-0 font-mono text-[10px] text-[#f2f0eb]/55 tracking-widest">LOCKED</span>
                 </div>
               ) : (
                 <input
@@ -525,16 +533,17 @@ function ActivateContent() {
                   type="text"
                   value={cardCode}
                   onChange={e => setCardCode(e.target.value.toUpperCase().trim())}
-                  placeholder="CARD-00"
+                  placeholder="PULSE-..."
                   required
-                  className="w-full bg-[#141414] border border-white/[0.08] rounded-xl px-4 py-3 text-[14px] text-[#f2f0eb] font-mono placeholder:text-white/20 focus:outline-none focus:border-white/20"
+                  autoFocus
+                  className="w-full bg-[#141414] border border-white/[0.08] rounded-xl px-4 py-3 text-[14px] text-[#f2f0eb] font-mono placeholder:text-white/30 focus:outline-none focus:border-white/25"
                 />
               )}
             </div>
 
             {/* Activation secret */}
             <div className="space-y-1.5">
-              <label htmlFor="activation-secret" className="block font-mono text-[10px] text-[#f2f0eb]/25 tracking-widest uppercase">
+              <label htmlFor="activation-secret" className="block font-mono text-[10px] text-[#f2f0eb]/45 tracking-widest uppercase">
                 Activation secret
               </label>
               <input
@@ -542,20 +551,21 @@ function ActivateContent() {
                 type="password"
                 value={activationSecret}
                 onChange={e => setActivationSecret(e.target.value)}
-                placeholder="Enter the secret provided with your card"
+                placeholder="Packaging activation secret"
                 required
+                autoFocus={Boolean(codeFromUrl)}
                 autoComplete="off"
                 spellCheck={false}
-                className="w-full bg-[#141414] border border-white/[0.08] rounded-xl px-4 py-3 text-[14px] text-[#f2f0eb] font-mono placeholder:text-white/20 focus:outline-none focus:border-white/20"
+                className="w-full bg-[#141414] border border-white/[0.08] rounded-xl px-4 py-3 text-[14px] text-[#f2f0eb] font-mono placeholder:text-white/30 focus:outline-none focus:border-white/25"
               />
-              <p className="text-[11px] text-[#f2f0eb]/25">
-                This is separate from the card code. Never publish it in the NFC URL.
+              <p className="text-[11px] text-[#f2f0eb]/45">
+                Found on the insert inside your card packaging. Keep this code private.
               </p>
             </div>
 
             {/* Full name */}
             <div className="space-y-1.5">
-              <label htmlFor="full-name" className="block font-mono text-[10px] text-[#f2f0eb]/25 tracking-widest uppercase">
+              <label htmlFor="full-name" className="block font-mono text-[10px] text-[#f2f0eb]/45 tracking-widest uppercase">
                 Full name
               </label>
               <input
@@ -565,14 +575,13 @@ function ActivateContent() {
                 onChange={e => setFullName(e.target.value)}
                 placeholder="Isaac Salasiban"
                 required
-                autoFocus
-                className="w-full bg-[#141414] border border-white/[0.08] rounded-xl px-4 py-3 text-[14px] text-[#f2f0eb] placeholder:text-white/20 focus:outline-none focus:border-white/20"
+                className="w-full bg-[#141414] border border-white/[0.08] rounded-xl px-4 py-3 text-[14px] text-[#f2f0eb] placeholder:text-white/30 focus:outline-none focus:border-white/25"
               />
             </div>
 
             {/* Email */}
             <div className="space-y-1.5">
-              <label htmlFor="email" className="block font-mono text-[10px] text-[#f2f0eb]/25 tracking-widest uppercase">
+              <label htmlFor="email" className="block font-mono text-[10px] text-[#f2f0eb]/45 tracking-widest uppercase">
                 Email address
               </label>
               <input
@@ -582,20 +591,20 @@ function ActivateContent() {
                 onChange={e => setEmail(e.target.value)}
                 placeholder="you@domain.com"
                 required
-                className="w-full bg-[#141414] border border-white/[0.08] rounded-xl px-4 py-3 text-[14px] text-[#f2f0eb] placeholder:text-white/20 focus:outline-none focus:border-white/20"
+                className="w-full bg-[#141414] border border-white/[0.08] rounded-xl px-4 py-3 text-[14px] text-[#f2f0eb] placeholder:text-white/30 focus:outline-none focus:border-white/25"
               />
-              <p className="text-[11px] text-[#f2f0eb]/25">
-                We&apos;ll send your sign-in link here after activation.
+              <p className="text-[11px] text-[#f2f0eb]/45">
+                We&apos;ll send a verification link here to activate your card.
               </p>
             </div>
 
             {/* Slug */}
             <div className="space-y-1.5">
-              <label htmlFor="slug" className="block font-mono text-[10px] text-[#f2f0eb]/25 tracking-widest uppercase">
+              <label htmlFor="slug" className="block font-mono text-[10px] text-[#f2f0eb]/45 tracking-widest uppercase">
                 Your PULSE link
               </label>
               <div className="relative">
-                <span className="absolute left-4 top-1/2 -translate-y-1/2 text-[14px] text-[#f2f0eb]/25 pointer-events-none select-none">
+                <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[14px] text-[#f2f0eb]/40 pointer-events-none select-none font-mono">
                   /p/
                 </span>
                 <input
@@ -605,13 +614,13 @@ function ActivateContent() {
                   onChange={e => handleSlugChange(e.target.value)}
                   placeholder={profileType === 'PROFESSIONAL' ? 'isaac' : 'isaac-personal'}
                   required
-                  className="w-full bg-[#141414] border border-white/[0.08] rounded-xl pl-10 pr-4 py-3 text-[14px] text-[#f2f0eb] placeholder:text-white/20 focus:outline-none focus:border-white/20"
+                  className="w-full bg-[#141414] border border-white/[0.08] rounded-xl pl-10 pr-4 py-3 text-[14px] text-[#f2f0eb] placeholder:text-white/30 focus:outline-none focus:border-white/25"
                 />
               </div>
               {slugError ? (
                 <p className="text-[11px] text-red-400">{slugError}</p>
               ) : (
-                <p className="text-[11px] text-[#f2f0eb]/25">
+                <p className="text-[11px] text-[#f2f0eb]/45">
                   Letters, numbers, and hyphens only. This will be your permanent PULSE link.
                 </p>
               )}

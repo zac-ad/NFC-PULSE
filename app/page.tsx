@@ -116,25 +116,25 @@ export default function LandingPage() {
   return (
     <>
       {/* ── Nav ──────────────────────────────────────────────── */}
-      <nav className="fixed top-0 left-0 right-0 z-50">
-        <div className="max-w-6xl mx-auto px-6 py-5 flex items-center justify-between">
-          <Link href="/" className="flex items-center gap-2 font-serif text-base text-white/80 hover:text-white transition-colors">
-            <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
+      <nav className="fixed top-0 left-0 right-0 z-50 bg-[#0a0a0a]/85 backdrop-blur-md border-b border-white/[0.06]">
+        <div className="max-w-6xl mx-auto px-5 sm:px-6 py-4 sm:py-5 flex items-center justify-between gap-4">
+          <Link href="/" className="shrink-0 flex items-center gap-2 font-serif text-base text-white/85 hover:text-white transition-colors">
+            <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true">
               <path d="M2 12h4l2-6 4 12 3-8 2 2h5" />
             </svg>
             PULSE
           </Link>
-          <div className="flex items-center gap-6">
-            <Link href="/features" className="text-[13px] text-white/40 hover:text-white/80 transition-colors">
+          <div className="flex items-center gap-4 sm:gap-6">
+            <Link href="/features" className="whitespace-nowrap text-[13px] text-white/55 hover:text-white transition-colors py-1">
               Features
             </Link>
-            <Link href="/updates" className="text-[13px] text-white/40 hover:text-white/80 transition-colors">
+            <Link href="/updates" className="whitespace-nowrap text-[13px] text-white/55 hover:text-white transition-colors py-1">
               Updates
             </Link>
-            <Link href="/portal" className="text-[13px] text-white/40 hover:text-white/80 transition-colors">
+            <Link href="/portal" className="whitespace-nowrap text-[13px] text-white/55 hover:text-white transition-colors py-1">
               Log in
             </Link>
-            <Link href="/onboarding" className="text-[13px] text-white/80 hover:text-white transition-colors border-b border-white/20 hover:border-white/50 pb-px">
+            <Link href="/onboarding" className="hidden sm:inline whitespace-nowrap text-[13px] text-white/85 hover:text-white transition-colors border-b border-white/25 hover:border-white/60 pb-px">
               Get your card
             </Link>
           </div>
@@ -196,28 +196,31 @@ export default function LandingPage() {
             <p className="font-mono text-[11px] text-white/30 tracking-[0.2em] mb-16 text-center">tap → share → connect</p>
 
             {/* The relationship: card ← signal → phone */}
-            <div className="flex items-center justify-center gap-0 md:gap-8">
+            <div className="flex flex-col md:flex-row items-center justify-center gap-6 md:gap-8">
 
               {/* Card side */}
               <div className="flex flex-col items-center gap-4">
-                <div
+                <button
+                  type="button"
                   onClick={handleTap}
-                  className={`cursor-pointer transition-all duration-700 select-none ${
-                    tapState === 'approaching' ? 'translate-x-6 md:translate-x-10' :
-                    tapState === 'connected'   ? 'translate-x-3 md:translate-x-6' : ''
+                  aria-pressed={tapState !== 'idle'}
+                  aria-label={tapState === 'connected' ? 'Reset PULSE card tap demonstration' : 'Tap the PULSE card to preview connection'}
+                  className={`text-left cursor-pointer transition-all duration-700 select-none rounded-[22px] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#7c6ef8] ${
+                    tapState === 'approaching' ? 'translate-y-3 md:translate-y-0 md:translate-x-10' :
+                    tapState === 'connected'   ? 'translate-y-1.5 md:translate-y-0 md:translate-x-6' : ''
                   }`}
                 >
                   <PulseCard mode={identity} color={cardColor} size="md" />
-                </div>
-                <p className="text-[11px] font-mono text-white/25">
+                </button>
+                <p className="text-[11px] font-mono text-white/45">
                   {tapState === 'idle' ? 'tap the card' : tapState === 'approaching' ? 'approaching...' : 'connected'}
                 </p>
               </div>
 
               {/* Signal channel */}
-              <div className="flex-1 max-w-[120px] flex items-center justify-center relative h-16 mx-2">
+              <div className="h-10 w-16 md:h-16 md:w-auto md:flex-1 md:max-w-[120px] flex items-center justify-center relative md:mx-2">
                 {tapState !== 'idle' && (
-                  <div className="absolute inset-x-0 top-1/2 -translate-y-1/2 flex items-center gap-1 justify-center">
+                  <div className="absolute inset-0 flex flex-col md:flex-row items-center gap-1.5 justify-center">
                     {[0, 1, 2].map(i => (
                       <span
                         key={i}
@@ -233,17 +236,20 @@ export default function LandingPage() {
                   </div>
                 )}
                 {tapState === 'idle' && (
-                  <div className="w-full h-px bg-white/[0.06]" />
+                  <>
+                    <div className="h-full w-px bg-white/[0.10] md:hidden" />
+                    <div className="hidden md:block w-full h-px bg-white/[0.10]" />
+                  </>
                 )}
               </div>
 
               {/* Phone side */}
               <div className="flex flex-col items-center gap-4">
                 <div
-                  className={`w-40 rounded-2xl border transition-all duration-500 overflow-hidden ${
+                  className={`w-44 md:w-40 rounded-2xl border transition-all duration-500 overflow-hidden ${
                     tapState === 'connected'
                       ? 'border-[#7c6ef8]/40 bg-[#141414]'
-                      : 'border-white/[0.06] bg-[#0e0e0e]'
+                      : 'border-white/[0.08] bg-[#0e0e0e]'
                   }`}
                 >
                   <div className="p-4 min-h-[102px] flex flex-col justify-between">
@@ -257,24 +263,24 @@ export default function LandingPage() {
                           <p className="font-serif text-sm text-white">
                             {identity === 'pro' ? 'Isaac Salasiban' : 'Isaac'}
                           </p>
-                          <p className="text-[11px] text-white/40 mt-0.5">
+                          <p className="text-[11px] text-white/50 mt-0.5">
                             {identity === 'pro' ? 'Founder' : 'Personal'}
                           </p>
                           <div className="mt-2 flex flex-wrap gap-1">
                             {profileLinks[identity].map(l => (
-                              <span key={l} className="text-[9px] px-1.5 py-0.5 rounded bg-white/5 text-white/40">{l}</span>
+                              <span key={l} className="text-[9px] px-1.5 py-0.5 rounded bg-white/5 text-white/55">{l}</span>
                             ))}
                           </div>
                         </div>
                       </>
                     ) : (
                       <div className="h-full flex items-center justify-center">
-                        <span className="text-[10px] font-mono text-white/30">waiting</span>
+                        <span className="text-[10px] font-mono text-white/45">waiting</span>
                       </div>
                     )}
                   </div>
                 </div>
-                <p className="text-[11px] font-mono text-white/25">phone</p>
+                <p className="text-[11px] font-mono text-white/45">phone</p>
               </div>
             </div>
 
@@ -425,22 +431,29 @@ export default function LandingPage() {
                 <div className="flex items-center gap-3">
                   <div className="w-10 h-10 rounded-full bg-white/10" />
                   <div>
-                    <p className="font-serif text-sm text-white">Isaac Salasiban</p>
-                    <p className="text-[11px] text-white/40">Founder</p>
+                    <p className="font-serif text-sm text-white">
+                      {identity === 'pro' ? 'Isaac Salasiban' : 'Isaac'}
+                    </p>
+                    <p className="text-[11px] text-white/45">
+                      {identity === 'pro' ? 'Founder' : 'Personal'}
+                    </p>
                   </div>
                 </div>
                 <div className="space-y-2 pt-1">
-                  {['LinkedIn', 'Corporate vCard', 'Book a meeting', 'Portfolio'].map(item => (
+                  {(identity === 'pro'
+                    ? ['LinkedIn', 'Corporate vCard', 'Book a meeting', 'Portfolio']
+                    : ['Instagram', 'WhatsApp', 'Personal vCard', 'Payment QR']
+                  ).map(item => (
                     <div key={item} className="flex items-center justify-between py-2.5 border-b border-white/[0.04]">
-                      <span className="text-[13px] text-white/70">{item}</span>
-                      <span className="text-[11px] text-white/20">→</span>
+                      <span className="text-[13px] text-white/75">{item}</span>
+                      <span className="text-[11px] text-white/35">→</span>
                     </div>
                   ))}
                 </div>
               </div>
             </div>
 
-            <p className="text-[14px] font-mono text-white/25 tracking-wider">
+            <p className="text-[14px] font-mono text-white/40 tracking-wider">
               this is what they see when they tap
             </p>
           </div>
@@ -453,7 +466,7 @@ export default function LandingPage() {
               <h2 className="font-serif text-[clamp(32px,5vw,64px)] leading-[1.05] text-white">
                 Made to be carried.
               </h2>
-              <p className="mt-4 text-[15px] text-white/35">
+              <p className="mt-4 text-[15px] text-white/45">
                 Choose the card. PULSE stays the same.
               </p>
             </div>
@@ -464,7 +477,7 @@ export default function LandingPage() {
                 className="relative flex justify-center items-center min-h-[300px]"
               >
                 <div className="relative transition-transform duration-500 ease-out hover:-translate-y-1">
-                  <PulseCard mode="pro" color={cardColor} size="lg" />
+                  <PulseCard mode={identity} color={cardColor} size="lg" />
                 </div>
               </div>
 
@@ -472,13 +485,15 @@ export default function LandingPage() {
                 {(['black', 'white'] as const).map(color => (
                   <button
                     key={color}
+                    type="button"
                     onClick={() => setCardColor(color)}
+                    aria-pressed={cardColor === color}
                     className={`px-7 py-2.5 rounded-full text-[12px] font-medium transition-all duration-500 ${
                       cardColor === color
                         ? color === 'black'
                           ? 'bg-[#181818] text-white border border-white/10'
                           : 'bg-[#f2f0eb] text-black'
-                        : 'text-white/35 hover:text-white/70'
+                        : 'text-white/45 hover:text-white/80'
                     }`}
                   >
                     {color === 'black' ? 'Black' : 'White'}
@@ -486,7 +501,7 @@ export default function LandingPage() {
                 ))}
               </div>
 
-              <p className="mt-4 text-[11px] font-mono tracking-[0.16em] text-white/25 uppercase">
+              <p className="mt-4 text-[11px] font-mono tracking-[0.16em] text-white/45 uppercase">
                 {cardColor === 'black' ? 'Matte black' : 'Clean white'} · your choice
               </p>
             </div>
@@ -494,13 +509,13 @@ export default function LandingPage() {
             <div className="max-w-sm mx-auto mt-20 space-y-3">
               {[
                 ['Finish', cardColor === 'black' ? 'Matte black' : 'Clean white'],
-                ['Identity', 'Professional or Personal'],
+                ['Identity', identity === 'pro' ? 'Professional' : 'Personal'],
                 ['NFC', 'Batteryless · one tap'],
                 ['Fallback', 'Laser-etched QR on reverse'],
               ].map(([dt, dd]) => (
                 <div key={dt} className="flex justify-between text-[13px] border-b border-white/[0.04] pb-3">
-                  <span className="text-white/30 font-mono text-[11px]">{dt}</span>
-                  <span className="text-white/60">{dd}</span>
+                  <span className="text-white/45 font-mono text-[11px]">{dt}</span>
+                  <span className="text-white/70">{dd}</span>
                 </div>
               ))}
             </div>
@@ -513,9 +528,9 @@ export default function LandingPage() {
             <h2 className="font-serif text-[clamp(36px,6vw,72px)] leading-[1.05] text-white">
               Don&rsquo;t hand over a card.
               <br />
-              <span className="text-white/35">Leave an impression.</span>
+              <span className="text-white/45">Leave an impression.</span>
             </h2>
-            <p className="mt-8 text-[17px] text-white/35 leading-relaxed max-w-sm mx-auto">
+            <p className="mt-8 text-[17px] text-white/45 leading-relaxed max-w-sm mx-auto">
               The people worth knowing remember the ones who made something effortless.
             </p>
           </div>
@@ -525,14 +540,14 @@ export default function LandingPage() {
         <section ref={s10} className="fade-section px-6 py-32 border-t border-white/[0.05]">
           <div className="max-w-5xl mx-auto grid md:grid-cols-[0.85fr_1.15fr] gap-16 items-start">
             <div>
-              <p className="text-[11px] font-mono tracking-[0.2em] text-white/25 mb-5">A QUIET PROMISE</p>
+              <p className="text-[11px] font-mono tracking-[0.2em] text-white/45 mb-5">A QUIET PROMISE</p>
               <h2 className="font-serif text-[clamp(32px,5vw,58px)] leading-[1.05] text-white">
                 Share what matters.
                 <br />
-                <span className="text-white/35">Keep what is personal.</span>
+                <span className="text-white/45">Keep what is personal.</span>
               </h2>
             </div>
-            <div className="space-y-6 text-[15px] leading-relaxed text-white/40">
+            <div className="space-y-6 text-[15px] leading-relaxed text-white/50">
               <p>
                 PULSE is built around choice. Your public profile can stay simple, while selected contact and payment details can be available only after a PULSE connection.
               </p>
@@ -540,8 +555,8 @@ export default function LandingPage() {
                 We show people what you choose to share. We do not need to expose how the system works to make the experience work for you.
               </p>
               <div className="pt-5 border-t border-white/[0.06]">
-                <p className="text-white/60 text-[14px]">Your card is the introduction. Your profile is yours to control.</p>
-                <Link href="/privacy" className="inline-block mt-4 text-[13px] text-white/35 hover:text-white/70 border-b border-white/10 hover:border-white/30 pb-1 transition-colors">
+                <p className="text-white/70 text-[14px]">Your card is the introduction. Your profile is yours to control.</p>
+                <Link href="/privacy" className="inline-block mt-4 text-[13px] text-white/55 hover:text-white border-b border-white/20 hover:border-white/50 pb-1 transition-colors">
                   Read our privacy policy →
                 </Link>
               </div>
@@ -556,7 +571,7 @@ export default function LandingPage() {
               <h2 className="font-serif text-[clamp(28px,4vw,52px)] leading-[1.08] text-white">
                 Share your PULSE.
               </h2>
-              <p className="mt-3 text-[15px] text-white/35">A living identity you carry in your wallet.</p>
+              <p className="mt-3 text-[15px] text-white/45">A living identity you carry in your wallet.</p>
             </div>
 
             <div className="flex flex-col items-center gap-4 flex-none">
@@ -570,7 +585,7 @@ export default function LandingPage() {
               >
                 Get your PULSE
               </Link>
-              <Link href="/portal" className="text-[13px] text-white/25 hover:text-white/50 transition-colors">
+              <Link href="/portal" className="text-[13px] text-white/45 hover:text-white/80 py-1 transition-colors">
                 Already have a card? Log in
               </Link>
             </div>
@@ -579,17 +594,18 @@ export default function LandingPage() {
 
         {/* ── Footer ───────────────────────────────────────── */}
         <footer className="border-t border-white/[0.05] px-6 py-10">
-          <div className="max-w-6xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4 text-[11px] text-white/20 font-mono">
+          <div className="max-w-6xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4 text-[11px] text-white/40 font-mono">
             <span>PULSE · {new Date().getFullYear()}</span>
-            <div className="flex gap-6 flex-wrap justify-center">
-              <Link href="/portal/professional/login" className="hover:text-white/50 transition-colors">Professional</Link>
-              <Link href="/portal/personal/login"     className="hover:text-white/50 transition-colors">Personal</Link>
-              <Link href="/enterprise/login"          className="hover:text-white/50 transition-colors">Enterprise</Link>
-              <Link href="/support"                   className="hover:text-white/50 transition-colors">Support</Link>
-              <Link href="/updates"                  className="hover:text-white/50 transition-colors">Updates</Link>
-              <Link href="/privacy"                   className="hover:text-white/50 transition-colors">Privacy</Link>
-              <Link href="/terms"                     className="hover:text-white/50 transition-colors">Terms</Link>
-              <Link href="/refund"                    className="hover:text-white/50 transition-colors">Refunds</Link>
+            <div className="flex gap-x-5 gap-y-1 flex-wrap justify-center">
+              <Link href="/portal/professional/login" className="py-1.5 hover:text-white/80 transition-colors">Professional</Link>
+              <Link href="/portal/personal/login"     className="py-1.5 hover:text-white/80 transition-colors">Personal</Link>
+              <Link href="/enterprise/login"          className="py-1.5 hover:text-white/80 transition-colors">Enterprise</Link>
+              <Link href="/support"                   className="py-1.5 hover:text-white/80 transition-colors">Support</Link>
+              <Link href="/updates"                   className="py-1.5 hover:text-white/80 transition-colors">Updates</Link>
+              <Link href="/privacy"                   className="py-1.5 hover:text-white/80 transition-colors">Privacy</Link>
+              <Link href="/terms"                     className="py-1.5 hover:text-white/80 transition-colors">Terms</Link>
+              <Link href="/cookies"                   className="py-1.5 hover:text-white/80 transition-colors">Cookies</Link>
+              <Link href="/refund"                    className="py-1.5 hover:text-white/80 transition-colors">Refunds</Link>
             </div>
             <span>Business cards were made for paper.</span>
           </div>

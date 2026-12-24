@@ -54,5 +54,15 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     return NextResponse.json({ error: 'Failed to update card status.' }, { status: 500 });
   }
 
+  if (nextStatus === 'LOCKED') {
+    const { error: sessionsError } = await supabaseAdmin
+      .from('viewer_sessions')
+      .delete()
+      .eq('card_id', id);
+    if (sessionsError) {
+      console.error('toggle-lock session cleanup failed:', sessionsError.message);
+    }
+  }
+
   return NextResponse.json({ success: true, status: nextStatus });
 }
